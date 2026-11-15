@@ -1,0 +1,797 @@
+# Реестр источников ЦБ-Монитора.
+#
+# Это утверждённый реестр: всё, что здесь описано, загружается в систему со статусом
+# «Утверждён». Источники, добавленные через интерфейс, получают статус «Предложен» и не
+# опрашиваются, пока их не утвердит руководитель.
+#
+# Поля источника:
+#   tier              A — официальный сайт самого института (первичный источник);
+#                     B — официальный агрегатор, перепубликующий чужие материалы;
+#                     C — вторичный источник.
+#   origin            primary | aggregator (для агрегаторов включается сопоставление с первоисточником)
+#   doc_type          все материалы ленты этого типа (например, лента выступлений)
+#   doc_type_default  тип по умолчанию, если правила таксономии не сработали
+#   topic_hints       тематика самой ленты: {код темы: вес}; вес 2 присваивает тему каждому материалу
+#   poll_minutes      интервал опроса
+#   kind              rss (по умолчанию) — лента RSS/Atom; html — страница со списком публикаций
+#   html              правила разбора страницы для kind: html (см. раздел README «Источники без RSS»):
+#                       item — селектор элемента списка (обязателен); link, title, date, summary — селекторы
+#                       внутри элемента; date_attr — атрибут с датой; date_format — формат strptime;
+#                       date_without_year: true — в списке только день и месяц, год подбирается по дате
+#                       получения; link_pattern — регулярное выражение для ссылок (остальные элементы
+#                       не берутся); limit — сколько элементов брать; page_text — селектор блока с
+#                       текстом на странице самой публикации (если в хранимый фрагмент попадает
+#                       меню или подвал сайта)
+#   status            approved (по умолчанию) | proposed | suspended; status_note — пояснение к статусу
+#
+# Адреса лент проверены 11.11.2026, страниц без RSS — 14–15.11.2026.
+# Коды стран в кавычках обязательны (иначе YAML прочитает NO как «нет»).
+
+version: "2026-11-11"
+approval:
+  approved_by: "Реестр sources.yaml (демонстрационное утверждение)"
+
+countries:
+  "US": {name: США, region: Северная Америка}
+  "CA": {name: Канада, region: Северная Америка}
+  "EU": {name: Еврозона и ЕС, region: Европа}
+  "DE": {name: Германия, region: Европа}
+  "IT": {name: Италия, region: Европа}
+  "NL": {name: Нидерланды, region: Европа}
+  "IE": {name: Ирландия, region: Европа}
+  "GB": {name: Великобритания, region: Европа}
+  "CH": {name: Швейцария, region: Европа}
+  "SE": {name: Швеция, region: Европа}
+  "NO": {name: Норвегия, region: Европа}
+  "DK": {name: Дания, region: Европа}
+  "TR": {name: Турция, region: Ближний Восток и Африка}
+  "JP": {name: Япония, region: Азия и Океания}
+  "HK": {name: Гонконг, region: Азия и Океания}
+  "KR": {name: Республика Корея, region: Азия и Океания}
+  "IN": {name: Индия, region: Азия и Океания}
+  "AU": {name: Австралия, region: Азия и Океания}
+  "NZ": {name: Новая Зеландия, region: Азия и Океания}
+  "BR": {name: Бразилия, region: Латинская Америка}
+  "UZ": {name: Узбекистан, region: СНГ}
+  "KZ": {name: Казахстан, region: СНГ}
+  "AM": {name: Армения, region: СНГ}
+  "TJ": {name: Таджикистан, region: СНГ}
+  "AZ": {name: Азербайджан, region: СНГ}
+  "KG": {name: Киргизия, region: СНГ}
+  "GE": {name: Грузия, region: Европа}
+  "CZ": {name: Чехия, region: Европа}
+  "HU": {name: Венгрия, region: Европа}
+  "ID": {name: Индонезия, region: Азия и Океания}
+  "CN": {name: Китай, region: Азия и Океания}
+  "INT": {name: Международные организации, region: Международные организации}
+
+institutions:
+  # ------------------------------------------------------------------ Северная Америка
+  - key: us-frb
+    name: Board of Governors of the Federal Reserve System
+    name_ru: Совет управляющих Федеральной резервной системы
+    short: ФРС
+    country: "US"
+    kind: central_bank
+    weight: 3
+    timezone: America/New_York
+    domains: [federalreserve.gov]
+    aliases: [Federal Reserve System, Federal Reserve Board, Federal Open Market Committee]
+    sources:
+      - {key: us-frb-press-all, name: Пресс-релизы (все), url: "https://www.federalreserve.gov/feeds/press_all.xml",
+         language: en, doc_type_default: press_release, poll_minutes: 15}
+      - {key: us-frb-press-monetary, name: Пресс-релизы по ДКП, url: "https://www.federalreserve.gov/feeds/press_monetary.xml",
+         language: en, doc_type_default: press_release, topic_hints: {monetary_policy: 2}, poll_minutes: 15}
+      - {key: us-frb-press-bcreg, name: Банковское регулирование, url: "https://www.federalreserve.gov/feeds/press_bcreg.xml",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 2}, poll_minutes: 30}
+      - {key: us-frb-press-enforcement, name: Надзорные меры, url: "https://www.federalreserve.gov/feeds/press_enforcement.xml",
+         language: en, doc_type: enforcement, topic_hints: {banking_regulation: 2}, poll_minutes: 30}
+      - {key: us-frb-speeches, name: Выступления, url: "https://www.federalreserve.gov/feeds/speeches.xml",
+         language: en, doc_type: speech, poll_minutes: 15}
+      - {key: us-frb-testimony, name: Выступления в Конгрессе, url: "https://www.federalreserve.gov/feeds/testimony.xml",
+         language: en, doc_type: testimony, poll_minutes: 30}
+
+  - key: us-occ
+    name: Office of the Comptroller of the Currency
+    name_ru: Управление контролёра денежного обращения США
+    short: OCC
+    country: "US"
+    kind: supervisor
+    weight: 2
+    timezone: America/New_York
+    domains: [occ.gov, occ.treas.gov]
+    sources:
+      - {key: us-occ-news, name: Новости и релизы, url: "https://www.occ.gov/rss/occ_news.xml",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 1}, poll_minutes: 30}
+
+  - key: us-fdic
+    name: Federal Deposit Insurance Corporation
+    name_ru: Федеральная корпорация по страхованию вкладов
+    short: FDIC
+    country: "US"
+    kind: supervisor
+    weight: 2
+    timezone: America/New_York
+    domains: [fdic.gov]
+    sources:
+      - {key: us-fdic-site, name: Лента сайта, url: "https://www.fdic.gov/rss.xml",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 1}, poll_minutes: 60}
+
+  - key: ca-boc
+    name: Bank of Canada
+    name_ru: Банк Канады
+    short: Банк Канады
+    country: "CA"
+    kind: central_bank
+    weight: 2
+    timezone: America/Toronto
+    domains: [bankofcanada.ca, banqueducanada.ca]
+    sources:
+      - {key: ca-boc-press, name: Пресс-релизы, url: "https://www.bankofcanada.ca/content_type/press-releases/feed/",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+      - {key: ca-boc-speeches, name: Выступления, url: "https://www.bankofcanada.ca/content_type/speeches/feed/",
+         language: en, doc_type: speech, poll_minutes: 30}
+      - {key: ca-boc-announcements, name: Объявления, url: "https://www.bankofcanada.ca/content_type/announcements/feed/",
+         language: en, doc_type_default: announcement, poll_minutes: 60}
+
+  # ------------------------------------------------------------------ Еврозона и ЕС
+  - key: eu-ecb
+    name: European Central Bank
+    name_ru: Европейский центральный банк
+    short: ЕЦБ
+    country: "EU"
+    kind: central_bank
+    weight: 3
+    timezone: Europe/Berlin
+    domains: [ecb.europa.eu]
+    aliases: [European Central Bank]
+    sources:
+      - {key: eu-ecb-press, name: "Пресс-релизы, выступления, интервью", url: "https://www.ecb.europa.eu/rss/press.html",
+         language: en, doc_type_default: press_release, poll_minutes: 15}
+      - {key: eu-ecb-pub, name: Публикации, url: "https://www.ecb.europa.eu/rss/pub.html",
+         language: en, doc_type_default: report, poll_minutes: 30}
+      - {key: eu-ecb-blog, name: Блог ЕЦБ, url: "https://www.ecb.europa.eu/rss/blog.html",
+         language: en, doc_type: research, poll_minutes: 60}
+      - {key: eu-ecb-statpress, name: Статистические релизы, url: "https://www.ecb.europa.eu/rss/statpress.html",
+         language: en, doc_type: statistics, poll_minutes: 60}
+
+  - key: eu-ssm
+    name: ECB Banking Supervision
+    name_ru: Банковский надзор ЕЦБ (SSM)
+    short: Надзор ЕЦБ
+    country: "EU"
+    kind: supervisor
+    weight: 3
+    timezone: Europe/Berlin
+    domains: [bankingsupervision.europa.eu]
+    aliases: [European Central Bank, Single Supervisory Mechanism]
+    sources:
+      - {key: eu-ssm-press, name: "Пресс-релизы, выступления", url: "https://www.bankingsupervision.europa.eu/rss/press.html",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 2}, poll_minutes: 30}
+      - {key: eu-ssm-pub, name: Публикации, url: "https://www.bankingsupervision.europa.eu/rss/pub.html",
+         language: en, doc_type_default: report, topic_hints: {banking_regulation: 2}, poll_minutes: 60}
+
+  - key: eu-esrb
+    name: European Systemic Risk Board
+    name_ru: Европейский совет по системным рискам
+    short: ЕССР
+    country: "EU"
+    kind: supervisor
+    weight: 2
+    timezone: Europe/Berlin
+    domains: [esrb.europa.eu]
+    sources:
+      - {key: eu-esrb-press, name: Пресс-релизы, url: "https://www.esrb.europa.eu/rss/press.xml",
+         language: en, doc_type_default: press_release, topic_hints: {financial_stability: 2}, poll_minutes: 60}
+      - {key: eu-esrb-pub, name: Публикации, url: "https://www.esrb.europa.eu/rss/pub.rss",
+         language: en, doc_type_default: report, topic_hints: {financial_stability: 2}, poll_minutes: 60}
+
+  - key: eu-eba
+    name: European Banking Authority
+    name_ru: Европейская служба банковского надзора
+    short: EBA
+    country: "EU"
+    kind: supervisor
+    weight: 2
+    timezone: Europe/Paris
+    domains: [eba.europa.eu]
+    sources:
+      - {key: eu-eba-news, name: Новости, url: "https://www.eba.europa.eu/news-press/news/rss.xml",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 2}, poll_minutes: 30}
+
+  - key: de-buba
+    name: Deutsche Bundesbank
+    name_ru: Немецкий федеральный банк
+    short: Бундесбанк
+    country: "DE"
+    kind: central_bank
+    weight: 2
+    timezone: Europe/Berlin
+    domains: [bundesbank.de]
+    aliases: [Deutsche Bundesbank]
+    sources:
+      - {key: de-buba-press-de, name: Пресс-релизы (нем.), url: "https://www.bundesbank.de/service/rss/de/633290/feed.rss",
+         language: de, doc_type_default: press_release, poll_minutes: 30}
+
+  - key: it-bdi
+    name: Banca d'Italia
+    name_ru: Банк Италии
+    short: Банк Италии
+    country: "IT"
+    kind: central_bank
+    weight: 2
+    timezone: Europe/Rome
+    domains: [bancaditalia.it]
+    aliases: [Bank of Italy, Banca d'Italia]
+    sources:
+      - {key: it-bdi-news, name: Новое на сайте (итал.), url: "https://www.bancaditalia.it/util/index.rss.html?com.dotmarketing.htmlpage.language=1",
+         language: it, doc_type_default: other, poll_minutes: 60}
+
+  - key: nl-dnb
+    name: De Nederlandsche Bank
+    name_ru: Банк Нидерландов
+    short: DNB
+    country: "NL"
+    kind: central_bank
+    weight: 2
+    timezone: Europe/Amsterdam
+    domains: [dnb.nl]
+    aliases: [Netherlands Bank, De Nederlandsche Bank]
+    sources:
+      - {key: nl-dnb-news, name: Новости, url: "https://www.dnb.nl/en/rss/16451/6882",
+         language: en, doc_type_default: press_release, poll_minutes: 60}
+
+  - key: ie-cbi
+    name: Central Bank of Ireland
+    name_ru: Центральный банк Ирландии
+    short: ЦБ Ирландии
+    country: "IE"
+    kind: central_bank
+    weight: 1
+    timezone: Europe/Dublin
+    domains: [centralbank.ie]
+    sources:
+      - {key: ie-cbi-news, name: Новости и медиа, url: "https://www.centralbank.ie/feeds/news-media-feed",
+         language: en, doc_type_default: press_release, poll_minutes: 60}
+
+  # ------------------------------------------------------------------ Великобритания
+  - key: gb-boe
+    name: Bank of England
+    name_ru: Банк Англии
+    short: Банк Англии
+    country: "GB"
+    kind: central_bank
+    weight: 3
+    timezone: Europe/London
+    domains: [bankofengland.co.uk]
+    sources:
+      - {key: gb-boe-news, name: Новости, url: "https://www.bankofengland.co.uk/rss/news",
+         language: en, doc_type_default: press_release, poll_minutes: 15}
+      - {key: gb-boe-publications, name: Публикации, url: "https://www.bankofengland.co.uk/rss/publications",
+         language: en, doc_type_default: report, poll_minutes: 30}
+      - {key: gb-boe-speeches, name: Выступления, url: "https://www.bankofengland.co.uk/rss/speeches",
+         language: en, doc_type: speech, poll_minutes: 30}
+      - {key: gb-boe-pra, name: Публикации пруденциального надзора (PRA), url: "https://www.bankofengland.co.uk/rss/prudential-regulation-publications",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 2}, poll_minutes: 30}
+
+  - key: gb-fca
+    name: Financial Conduct Authority
+    name_ru: Управление по финансовому регулированию и надзору Великобритании
+    short: FCA
+    country: "GB"
+    kind: supervisor
+    weight: 2
+    timezone: Europe/London
+    domains: [fca.org.uk]
+    sources:
+      - {key: gb-fca-news, name: Новости, url: "https://www.fca.org.uk/news/rss.xml",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+
+  # ------------------------------------------------------------------ Швейцария и Скандинавия
+  - key: ch-snb
+    name: Swiss National Bank
+    name_ru: Швейцарский национальный банк
+    short: ШНБ
+    country: "CH"
+    kind: central_bank
+    weight: 2
+    timezone: Europe/Zurich
+    domains: [snb.ch]
+    sources:
+      - {key: ch-snb-pressrel, name: Пресс-релизы, url: "https://www.snb.ch/public/en/rss/pressrel",
+         language: en, doc_type_default: press_release, poll_minutes: 15}
+      - {key: ch-snb-news, name: Новости, url: "https://www.snb.ch/public/en/rss/news",
+         language: en, doc_type_default: other, poll_minutes: 30}
+      - {key: ch-snb-speeches, name: Выступления, url: "https://www.snb.ch/public/en/rss/speeches",
+         language: en, doc_type: speech, poll_minutes: 30}
+
+  - key: ch-finma
+    name: Swiss Financial Market Supervisory Authority
+    name_ru: Швейцарская служба по надзору за финансовым рынком
+    short: FINMA
+    country: "CH"
+    kind: supervisor
+    weight: 1
+    timezone: Europe/Zurich
+    domains: [finma.ch]
+    sources:
+      - {key: ch-finma-news, name: Новости, url: "https://www.finma.ch/en/rss/news/",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 1}, poll_minutes: 60}
+
+  - key: se-riksbank
+    name: Sveriges Riksbank
+    name_ru: Банк Швеции
+    short: Риксбанк
+    country: "SE"
+    kind: central_bank
+    weight: 2
+    timezone: Europe/Stockholm
+    domains: [riksbank.se]
+    aliases: [Sveriges Riksbank, Riksbank]
+    sources:
+      - {key: se-riksbank-press, name: Пресс-релизы, url: "https://www.riksbank.se/en-gb/rss/press-releases/",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+      - {key: se-riksbank-speeches, name: Выступления, url: "https://www.riksbank.se/en-gb/rss/speeches/",
+         language: en, doc_type: speech, poll_minutes: 60}
+      - {key: se-riksbank-notices, name: Сообщения, url: "https://www.riksbank.se/en-gb/rss/notices/",
+         language: en, doc_type_default: other, poll_minutes: 60}
+
+  - key: no-nb
+    name: Norges Bank
+    name_ru: Банк Норвегии
+    short: Банк Норвегии
+    country: "NO"
+    kind: central_bank
+    weight: 2
+    timezone: Europe/Oslo
+    domains: [norges-bank.no]
+    aliases: [Norges Bank, Central Bank of Norway]
+    sources:
+      - {key: no-nb-press, name: Пресс-релизы, url: "https://www.norges-bank.no/en/rss-feeds/Press-releases---Norges-Bank/",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+      - {key: no-nb-speeches, name: Выступления, url: "https://www.norges-bank.no/en/rss-feeds/Speeches---Norges-Bank/",
+         language: en, doc_type: speech, poll_minutes: 60}
+      - {key: no-nb-fsr, name: Доклады о финансовой стабильности, url: "https://www.norges-bank.no/en/rss-feeds/Financial-Stability-report---Norges-Bank/",
+         language: en, doc_type: report, topic_hints: {financial_stability: 2}, poll_minutes: 120}
+
+  - key: dk-dn
+    name: Danmarks Nationalbank
+    name_ru: Национальный банк Дании
+    short: Нацбанк Дании
+    country: "DK"
+    kind: central_bank
+    weight: 1
+    timezone: Europe/Copenhagen
+    domains: [nationalbanken.dk]
+    aliases: [Danmarks Nationalbank, National Bank of Denmark]
+    sources:
+      - {key: dk-dn-news, name: Новости, url: "https://www.nationalbanken.dk/api/rssfeed?topic=News&lang=en",
+         language: en, doc_type_default: press_release, poll_minutes: 60}
+
+  - key: tr-cbrt
+    name: Central Bank of the Republic of Türkiye
+    name_ru: Центральный банк Турецкой Республики
+    short: ЦБ Турции
+    country: "TR"
+    kind: central_bank
+    weight: 2
+    timezone: Europe/Istanbul
+    domains: [tcmb.gov.tr]
+    aliases: [Central Bank of the Republic of Türkiye, Central Bank of the Republic of Turkey]
+    sources:
+      - {key: tr-cbrt-press, name: Пресс-релизы, url: "https://www.tcmb.gov.tr/wps/wcm/connect/EN/TCMB+EN/Bottom+Menu/Other/RSS/Press+Releases",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+
+  # ------------------------------------------------------------------ Азия и Океания
+  - key: jp-boj
+    name: Bank of Japan
+    name_ru: Банк Японии
+    short: Банк Японии
+    country: "JP"
+    kind: central_bank
+    weight: 3
+    timezone: Asia/Tokyo
+    domains: [boj.or.jp]
+    sources:
+      - {key: jp-boj-en, name: Новое на сайте (англ.), url: "https://www.boj.or.jp/en/rss/whatsnew.xml",
+         language: en, doc_type_default: other, poll_minutes: 15}
+      - {key: jp-boj-ja, name: Новое на сайте (яп.), url: "https://www.boj.or.jp/rss/whatsnew.xml",
+         language: ja, doc_type_default: other, poll_minutes: 15}
+
+  - key: jp-fsa
+    name: Financial Services Agency of Japan
+    name_ru: Агентство финансовых услуг Японии
+    short: FSA Японии
+    country: "JP"
+    kind: supervisor
+    weight: 2
+    timezone: Asia/Tokyo
+    domains: [fsa.go.jp]
+    sources:
+      - {key: jp-fsa-en, name: Новости (англ.), url: "https://www.fsa.go.jp/fsaEnNewsList_rss2.xml",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 1}, poll_minutes: 60}
+
+  - key: hk-hkma
+    name: Hong Kong Monetary Authority
+    name_ru: Управление денежного обращения Гонконга
+    short: HKMA
+    country: "HK"
+    kind: central_bank
+    weight: 2
+    timezone: Asia/Hong_Kong
+    domains: [hkma.gov.hk]
+    sources:
+      - {key: hk-hkma-press, name: Пресс-релизы, url: "https://www.hkma.gov.hk/eng/other-information/rss/rss_press-release.xml",
+         language: en, doc_type_default: press_release, poll_minutes: 60}
+      - {key: hk-hkma-speeches, name: Выступления, url: "https://www.hkma.gov.hk/eng/other-information/rss/rss_speeches.xml",
+         language: en, doc_type: speech, poll_minutes: 60}
+      - {key: hk-hkma-circulars, name: Циркуляры, url: "https://www.hkma.gov.hk/eng/other-information/rss/rss_circulars.xml",
+         language: en, doc_type: regulation, topic_hints: {banking_regulation: 1}, poll_minutes: 60}
+      - {key: hk-hkma-guidelines, name: Руководства, url: "https://www.hkma.gov.hk/eng/other-information/rss/rss_guidelines.xml",
+         language: en, doc_type: regulation, topic_hints: {banking_regulation: 1}, poll_minutes: 120}
+
+  - key: kr-bok
+    name: Bank of Korea
+    name_ru: Банк Кореи
+    short: Банк Кореи
+    country: "KR"
+    kind: central_bank
+    weight: 2
+    timezone: Asia/Seoul
+    domains: [bok.or.kr]
+    sources:
+      - {key: kr-bok-press, name: Пресс-релизы (англ.), url: "https://www.bok.or.kr/eng/bbs/E0000634/news.rss?menuNo=400069",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+
+  - key: in-rbi
+    name: Reserve Bank of India
+    name_ru: Резервный банк Индии
+    short: РБИ
+    country: "IN"
+    kind: central_bank
+    weight: 2
+    timezone: Asia/Kolkata
+    domains: [rbi.org.in]
+    sources:
+      - {key: in-rbi-press, name: Пресс-релизы, url: "https://www.rbi.org.in/pressreleases_rss.xml",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+      - {key: in-rbi-notifications, name: Нормативные уведомления, url: "https://www.rbi.org.in/notifications_rss.xml",
+         language: en, doc_type: regulation, topic_hints: {banking_regulation: 1}, poll_minutes: 60}
+      - {key: in-rbi-speeches, name: Выступления, url: "https://www.rbi.org.in/speeches_rss.xml",
+         language: en, doc_type: speech, poll_minutes: 60}
+
+  - key: au-rba
+    name: Reserve Bank of Australia
+    name_ru: Резервный банк Австралии
+    short: РБА
+    country: "AU"
+    kind: central_bank
+    weight: 2
+    timezone: Australia/Sydney
+    domains: [rba.gov.au]
+    sources:
+      - {key: au-rba-media, name: Медиа-релизы, url: "https://www.rba.gov.au/rss/rss-cb-media-releases.xml",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+      - {key: au-rba-speeches, name: Выступления, url: "https://www.rba.gov.au/rss/rss-cb-speeches.xml",
+         language: en, doc_type: speech, poll_minutes: 60}
+
+  - key: au-apra
+    name: Australian Prudential Regulation Authority
+    name_ru: Австралийское управление пруденциального регулирования
+    short: APRA
+    country: "AU"
+    kind: supervisor
+    weight: 1
+    timezone: Australia/Sydney
+    domains: [apra.gov.au]
+    sources:
+      - {key: au-apra-news, name: Новости, url: "https://www.apra.gov.au/rss.xml",
+         language: en, doc_type_default: press_release, topic_hints: {banking_regulation: 1}, poll_minutes: 60}
+
+  - key: nz-rbnz
+    name: Reserve Bank of New Zealand
+    name_ru: Резервный банк Новой Зеландии
+    short: РБНЗ
+    country: "NZ"
+    kind: central_bank
+    weight: 1
+    timezone: Pacific/Auckland
+    domains: [rbnz.govt.nz]
+    sources:
+      - {key: nz-rbnz-news, name: Новости, url: "https://www.rbnz.govt.nz/feeds/news",
+         language: en, doc_type_default: press_release, poll_minutes: 60}
+
+  # ------------------------------------------------------------------ Латинская Америка и СНГ
+  - key: br-bcb
+    name: Banco Central do Brasil
+    name_ru: Центральный банк Бразилии
+    short: ЦБ Бразилии
+    country: "BR"
+    kind: central_bank
+    weight: 2
+    timezone: America/Sao_Paulo
+    domains: [bcb.gov.br]
+    aliases: [Central Bank of Brazil, Banco Central do Brasil]
+    sources:
+      - {key: br-bcb-news, name: Новости (порт.), url: "https://www.bcb.gov.br/api/feed/sitebcb/sitefeeds/noticias",
+         language: pt, doc_type_default: press_release, poll_minutes: 30}
+      - {key: br-bcb-press, name: Сообщения для прессы (порт.), url: "https://www.bcb.gov.br/api/feed/sitebcb/sitefeeds/notasImprensa",
+         language: pt, doc_type_default: press_release, poll_minutes: 30}
+
+  - key: uz-cbu
+    name: Central Bank of the Republic of Uzbekistan
+    name_ru: Центральный банк Республики Узбекистан
+    short: ЦБ Узбекистана
+    country: "UZ"
+    kind: central_bank
+    weight: 1
+    timezone: Asia/Tashkent
+    domains: [cbu.uz]
+    sources:
+      - {key: uz-cbu-news, name: Новости (англ.), url: "https://cbu.uz/en/press_center/news/rss/",
+         language: en, doc_type_default: press_release, poll_minutes: 60}
+
+  # ------------------------------------------------------------------ Источники без RSS (страницы со списком)
+  # Страницу сайта, в отличие от ленты, сборщик запрашивает только если это разрешает robots.txt.
+  - key: kz-nbk
+    name: National Bank of Kazakhstan
+    name_ru: Национальный Банк Республики Казахстан
+    short: НБ Казахстана
+    country: "KZ"
+    kind: central_bank
+    weight: 2
+    timezone: Asia/Almaty
+    domains: [nationalbank.kz]
+    aliases: [National Bank of Kazakhstan]
+    sources:
+      - key: kz-nbk-base-rate
+        name: Пресс-релизы о базовой ставке
+        url: "https://nationalbank.kz/en/news/press-relizy"   # перенаправляет на рубрику текущего года
+        kind: html
+        html: {item: "div.posts__item", link: "h3.posts__title a", date: "time", date_attr: datetime}
+        language: en
+        doc_type_default: press_release
+        topic_hints: {monetary_policy: 2}
+        poll_minutes: 60
+
+  - key: am-cba
+    name: Central Bank of Armenia
+    name_ru: Центральный банк Республики Армения
+    short: ЦБ Армении
+    country: "AM"
+    kind: central_bank
+    weight: 1
+    timezone: Asia/Yerevan
+    domains: [cba.am]
+    aliases: [Central Bank of Armenia]
+    sources:
+      - key: am-cba-news
+        name: Новости
+        url: "https://www.cba.am/en/news"
+        kind: html
+        html: {item: "a.news__link", title: "div.news__text", date: "span.news__date"}
+        language: en
+        doc_type_default: press_release
+        poll_minutes: 60
+
+  - key: tj-nbt
+    name: National Bank of Tajikistan
+    name_ru: Национальный банк Таджикистана
+    short: НБ Таджикистана
+    country: "TJ"
+    kind: central_bank
+    weight: 1
+    timezone: Asia/Dushanbe
+    domains: [nbt.tj]
+    aliases: [National Bank of Tajikistan]
+    sources:
+      - key: tj-nbt-news
+        name: Новости
+        url: "https://www.nbt.tj/en/news/"
+        kind: html
+        html: {item: "div.card", link: "h6.card-title a", date: "div.views", summary: "p.card-text"}
+        language: en
+        doc_type_default: press_release
+        poll_minutes: 60
+
+  - key: ge-nbg
+    name: National Bank of Georgia
+    name_ru: Национальный банк Грузии
+    short: НБ Грузии
+    country: "GE"
+    kind: central_bank
+    weight: 1
+    timezone: Asia/Tbilisi
+    domains: [nbg.gov.ge]
+    aliases: [National Bank of Georgia]
+    sources:
+      - key: ge-nbg-news
+        name: Новости
+        url: "https://nbg.gov.ge/en/media/news"
+        kind: html
+        html: {item: "div.flex-1 > ul > li", title: "p.text-subtitle1", date: "p.text-body1", summary: "div.text-subtitle2"}
+        language: en
+        doc_type_default: press_release
+        poll_minutes: 60
+
+  # Список на сайте по умолчанию показывает только текущий месяц и в начале месяца пуст,
+  # поэтому в адресе задан заведомо широкий диапазон дат: сайт отдаёт восемь последних релизов.
+  - key: az-cbar
+    name: Central Bank of the Republic of Azerbaijan
+    name_ru: Центральный банк Азербайджанской Республики
+    short: ЦБ Азербайджана
+    country: "AZ"
+    kind: central_bank
+    weight: 1
+    timezone: Asia/Baku
+    domains: [cbar.az]
+    aliases: [Central Bank of the Republic of Azerbaijan, Central Bank of Azerbaijan]
+    sources:
+      - key: az-cbar-press
+        name: Пресс-релизы
+        url: "https://www.cbar.az/press-releases/1?dateFrom=01/01/2024&dateTo=31/12/2035&language=en"
+        kind: html
+        html: {item: "div.article_item", title: "p", date: "span", link: "a.article_btn"}
+        language: en
+        doc_type_default: press_release
+        poll_minutes: 60
+        note: "Сайт по умолчанию показывает релизы только за текущий месяц, поэтому в адресе задан широкий
+          диапазон дат: приходят восемь последних релизов."
+
+  - key: cz-cnb
+    name: Czech National Bank
+    name_ru: Чешский национальный банк
+    short: ЦБ Чехии
+    country: "CZ"
+    kind: central_bank
+    weight: 1
+    timezone: Europe/Prague
+    domains: [cnb.cz]
+    aliases: [Czech National Bank]
+    sources:
+      - key: cz-cnb-press
+        name: Пресс-релизы
+        url: "https://www.cnb.cz/en/.content/rss-feed/rss-feed_tz.xml"
+        language: en
+        doc_type_default: press_release
+        poll_minutes: 60
+
+  - key: hu-mnb
+    name: Magyar Nemzeti Bank
+    name_ru: Венгерский национальный банк
+    short: ЦБ Венгрии
+    country: "HU"
+    kind: central_bank
+    weight: 1
+    timezone: Europe/Budapest
+    domains: [mnb.hu]
+    aliases: [Magyar Nemzeti Bank, Central Bank of Hungary]
+    sources:
+      - key: hu-mnb-pressroom
+        name: Пресс-центр
+        url: "https://www.mnb.hu/en/pressroom"
+        kind: html
+        html: {item: "li.news-list-item", title: "p.news-list-item-title", date: "p.news-list-item-date",
+               page_text: "div.main-content"}
+        language: en
+        doc_type_default: press_release
+        poll_minutes: 60
+        note: "Общая страница пресс-центра: пресс-релизы, новости и статистические публикации (15 последних)."
+
+  # У сайта нет ни RSS, ни пригодной страницы со списком: новости берутся из блока «Главные новости»
+  # на главной странице (четыре последние, поэтому опрос чаще обычного). Заголовков у новостей нет —
+  # в карточку попадает начало текста. В блоке указаны только день и месяц: год подбирается по дате
+  # получения (date_without_year). Русская версия полнее английской: часть сообщений в английской
+  # не появляется. link_pattern отсекает соседний блок с объявлениями об аукционах (item=30).
+  - key: kg-nbkr
+    name: National Bank of the Kyrgyz Republic
+    name_ru: Национальный банк Кыргызской Республики
+    short: НБ Киргизии
+    country: "KG"
+    kind: central_bank
+    weight: 1
+    timezone: Asia/Bishkek
+    domains: [nbkr.kg]
+    aliases: [National Bank of the Kyrgyz Republic]
+    sources:
+      - key: kg-nbkr-news
+        name: Главные новости
+        url: "https://www.nbkr.kg/index.jsp?lang=RUS"
+        kind: html
+        html: {item: "div.news-element", title: "div.news-text", date: "div.news-date", date_without_year: true,
+               link: "a[href*='newsout.jsp']", link_pattern: "[?&]item=31(&|$)", page_text: "div.content-text"}
+        language: ru
+        doc_type_default: press_release
+        poll_minutes: 30
+        note: "Блок «Главные новости» на главной странице: четыре последние новости. Заголовков у новостей нет —
+          в карточке начало текста; год в дате определяется по дате получения."
+
+  - key: id-bi
+    name: Bank Indonesia
+    name_ru: Банк Индонезии
+    short: Банк Индонезии
+    country: "ID"
+    kind: central_bank
+    weight: 2
+    timezone: Asia/Jakarta
+    domains: [bi.go.id]
+    aliases: [Bank Indonesia]
+    sources:
+      - key: id-bi-news
+        name: Пресс-релизы
+        url: "https://www.bi.go.id/en/publikasi/ruang-media/news-release/Default.aspx"
+        kind: html
+        html: {item: "div.berita-item", link: "a.link-berita-item-sp", date: "p.info1-berita-item", summary: "p.deskripsi-berita-item"}
+        language: en
+        doc_type_default: press_release
+        poll_minutes: 60
+
+  - key: cn-pboc
+    name: People's Bank of China
+    name_ru: Народный банк Китая
+    short: НБ Китая
+    country: "CN"
+    kind: central_bank
+    weight: 3
+    timezone: Asia/Shanghai
+    domains: [pbc.gov.cn]
+    aliases: [People's Bank of China]
+    sources:
+      - key: cn-pboc-news
+        name: Пресс-релизы
+        url: "https://www.pbc.gov.cn/en/3688110/3688172/index.html"
+        kind: html
+        html: {item: "a[href*='/en/3688110/3688172/']"}
+        language: en
+        doc_type_default: press_release
+        poll_minutes: 120
+        status: proposed
+        status_note: "Не опрашивается: robots.txt сайта (User-agent: * / Disallow: /) запрещает автоматический доступ всем, кроме Baidu. Сбор возможен только с разрешения источника. Правила разбора предварительные, на странице не проверялись."
+
+  # ------------------------------------------------------------------ Международные организации
+  - key: int-bis
+    name: Bank for International Settlements
+    name_ru: Банк международных расчётов
+    short: БМР
+    country: "INT"
+    kind: international
+    weight: 3
+    timezone: Europe/Zurich
+    domains: [bis.org]
+    sources:
+      - {key: int-bis-press, name: Пресс-релизы БМР, url: "https://www.bis.org/doclist/all_pressrels.rss",
+         language: en, doc_type_default: press_release, poll_minutes: 30}
+      - {key: int-bis-mgmtspeeches, name: Выступления руководства БМР, url: "https://www.bis.org/doclist/mgmtspeeches.rss",
+         language: en, doc_type: speech, poll_minutes: 60}
+      - {key: int-bis-fsi, name: Публикации Института финансовой стабильности, url: "https://www.bis.org/doclist/bis_fsi_publs.rss",
+         language: en, doc_type_default: research, topic_hints: {banking_regulation: 1}, poll_minutes: 120}
+      - {key: int-bis-cbspeeches, name: Выступления руководителей центральных банков (перепубликация),
+         url: "https://www.bis.org/doclist/cbspeeches.rss",
+         language: en, doc_type: speech, tier: B, origin: aggregator, poll_minutes: 60,
+         note: "Агрегатор: БМР перепубликует выступления, первоисточник — сайт соответствующего центрального банка."}
+
+  - key: int-fsb
+    name: Financial Stability Board
+    name_ru: Совет по финансовой стабильности
+    short: СФС
+    country: "INT"
+    kind: standard_setter
+    weight: 3
+    timezone: Europe/Zurich
+    domains: [fsb.org]
+    sources:
+      - {key: int-fsb-all, name: Публикации и пресс-релизы, url: "https://www.fsb.org/feed/",
+         language: en, doc_type_default: press_release, topic_hints: {financial_stability: 1}, poll_minutes: 30}
+
+  - key: int-iosco
+    name: International Organization of Securities Commissions
+    name_ru: Международная организация комиссий по ценным бумагам
+    short: IOSCO
+    country: "INT"
+    kind: standard_setter
+    weight: 2
+    timezone: Europe/Madrid
+    domains: [iosco.org]
+    sources:
+      - {key: int-iosco-news, name: Новости, url: "https://www.iosco.org/rss/rss.xml",
+         language: en, doc_type_default: press_release, poll_minutes: 120}

@@ -1,0 +1,671 @@
+# Таксономия ЦБ-Монитора: темы, типы документов и правила приоритета.
+#
+# Файл редактирует методолог — правка не требует изменения кода. После правки увеличьте
+# version и выполните:  python -m cbmonitor reclassify
+#
+# Синтаксис терминов:
+#   * в конце слова     — любое окончание:  regulat*  →  regulation, regulatory, regulators
+#   пробел между словами — пробел или дефис: cross border  →  «cross border», «cross-border»
+#   КАПСОМ (до 6 букв)   — аббревиатура, сравнивается с учётом регистра: AI не совпадёт с итал. «ai»
+#   Иероглифы ищутся как подстрока, остальное — по границам слов.
+
+version: "2026.11-4"
+
+scoring:
+  strong: 2.0            # вес сильного термина
+  weak: 1.0              # вес слабого термина
+  title_multiplier: 1.5  # совпадение в заголовке весит больше
+  threshold: 2.0         # минимальная сумма для присвоения темы
+  max_topics: 4
+  long_text_chars: 600   # в длинном фрагменте одного упоминания в тексте недостаточно
+
+topics:
+  - code: monetary_policy
+    label: Денежно-кредитная политика
+    short: ДКП
+    weight: 15
+    strong: [monetary policy, policy rate*, interest rate decision*, rate decision*, FOMC,
+             federal funds rate, Federal Open Market Committee, Monetary Policy Committee, MPC,
+             bank rate, key rate, key policy rate, official cash rate, cash rate target, repo rate,
+             base rate, refinancing rate, interest rate corridor,
+             deposit facility rate, quantitative easing, quantitative tightening,
+             asset purchase programme*, forward guidance, inflation target*, monetary policy report,
+             monetary policy statement, monetary policy assessment, monetary policy meeting,
+             monetary stance, neutral rate, yield curve control, negative interest rate*,
+             Geldpolitik*, geldpolitisch*, Leitzins*, Zinsentscheid*, EZB-Rat,
+             politique monétaire, taux directeur*,
+             política monetaria, tipo de interés oficial, tasa de referencia,
+             política monetária, taxa Selic, Selic, Copom,
+             politica monetaria, tassi ufficiali,
+             金融政策, 政策金利, 金融政策決定会合, 货币政策, 利率决议,
+             денежно-кредитн*, ключев* ставк*, учётн* ставк*, учетн* ставк*, базов* ставк*,
+             ставк* рефинансирования,
+             para politikası, politika faizi, penningpolitik*, styrränta*, pengepolitikk*, styringsrente*]
+    weak: [interest rate*, rate cut*, rate hike*, rate increase*, tightening, easing,
+           balance sheet reduction, asset purchase*, price stability, disinflation,
+           policy normalisation, policy normalization, Zinssenkung*, Zinserhöhung*,
+           taux d'intérêt, tasas de interés, tipos de interés, juros, tassi di interesse, 金利]
+
+  - code: financial_stability
+    label: Финансовая стабильность
+    short: Финстабильность
+    weight: 20
+    strong: [financial stability, macroprudential*, macro prudential*, systemic risk*, stress test*,
+             countercyclical capital buffer, CCyB, systemic risk buffer, financial system review,
+             financial vulnerabilit*, contagion, financial crisis, banking crisis, lender of last resort,
+             Finanzstabilität*, makroprudenziell*, Stresstest*, Systemrisik*,
+             stabilité financière, macroprudentiel*, risque systémique, tests de résistance,
+             estabilidad financiera, macroprudencial*, riesgo sistémico, pruebas de resistencia,
+             estabilidade financeira, risco sistêmico, testes de estresse,
+             stabilità finanziaria, macroprudenzial*, rischio sistemico,
+             金融システム, 金融安定, ストレステスト, 金融稳定, 系统性风险, 宏观审慎,
+             финансов* стабильност*, макропруденциальн*, системн* риск*, стресс-тест*]
+    weak: [vulnerabilit*, leverage, liquidity risk, credit risk, housing market, real estate risk*,
+           household debt, corporate debt, non performing loan*, NPL*, financial conditions,
+           market turmoil, bank run*, resilience of the financial system, resilience of banks]
+
+  - code: banking_regulation
+    label: Банковское регулирование и надзор
+    short: Банковский надзор
+    weight: 15
+    strong: [Basel III, Basel framework, Basel Committee, BCBS, capital requirement*, capital adequacy,
+             prudential*, banking supervision, bank supervision, supervision of banks, supervisory*,
+             liquidity coverage ratio, LCR, NSFR, net stable funding ratio, leverage ratio, CET1,
+             Pillar 2, SREP, large exposure*, G-SIB*, D-SIB*, O-SII*, MREL, TLAC, capital buffer*,
+             final rule, proposed rule, rulemaking, banking licen*, bank licen*, regulatory capital,
+             internal ratings based, risk weight*, bank holding compan*, enforcement action*,
+             cease and desist, consent order, civil money penalt*, Community Reinvestment Act,
+             Bankenaufsicht*, Eigenkapitalanforderung*, aufsichtlich*, Aufsichtsrecht*,
+             supervision bancaire, exigences de fonds propres, prudentiel*,
+             supervisión bancaria, requerimientos de capital, prudencial*,
+             supervisão bancária, requerimento* de capital,
+             vigilanza bancaria, requisiti patrimoniali, vigilanza prudenziale,
+             銀行監督, 自己資本規制, 金融規制, 监督指针, 银行监管, 资本充足率,
+             банковск* надзор*, пруденциальн*, достаточност* капитала, Базель*,
+             мер* воздействия, действи* лицензи*, лицензировани*, экономическ* норматив*,
+             наложен* штраф*]
+    weak: [regulat*, supervis*, compliance, banks, banking sector, credit institution*, lender*,
+           deposit taking, authorisation, authorization, licensing, Aufsicht*, vigilanza, 監督,
+           лицензи*, надзор*, штраф*]
+
+  - code: markets_liquidity
+    label: Финансовые рынки и операции ликвидности
+    short: Рынки и ликвидность
+    weight: 10
+    strong: [open market operation*, repo operation*, reverse repo*, standing facilit*, discount window,
+             liquidity facilit*, liquidity provision, liquidity providing, refinancing operation*,
+             LTRO, TLTRO, collateral framework, eligible collateral, bond market*, money market*,
+             treasury bill*, government securit*, government bond*, tender result*, auction result*,
+             exchange fund bills, securities lending, market functioning, market liquidity,
+             funding market*, term funding, SOFR, €STR, SONIA, TONA, benchmark rate*, reference rate*, LIBOR,
+             Offenmarktgeschäft*, Refinanzierungsgeschäft*, Tenderergebnis*, Aufstockung, Bundesanleihe*,
+             marché monétaire, marché obligataire, mercado monetario, mercado aberto,
+             títulos públicos, mercato monetario, titoli di Stato,
+             国債, オペレーション, 短期金融市場, 公开市场操作,
+             операци* на открытом рынке, денежн* рынок*, аукцион*]
+    weak: [bond*, yield*, auction*, tender*, securities, market operations, liquidity, funding,
+           spread*, volatility, financial market*, Anleihe*, leilão, leilões, subasta*, asta, aste, 入札]
+
+  - code: fx_reserves
+    label: Валютная политика и резервы
+    short: Валюта и резервы
+    weight: 15
+    strong: [foreign exchange intervention*, FX intervention*, currency intervention*,
+             foreign exchange reserve*, FX reserve*, international reserve*, official reserve*,
+             reserve management, exchange rate polic*, exchange rate regime, swap line*,
+             currency swap*, bilateral swap, foreign currency liquidity, capital control*,
+             capital flow management, currency peg, devaluation, gold reserve*,
+             foreign exchange market*, FX market*,
+             Devisenmarktintervention*, Währungsreserven, réserves de change,
+             reservas internacionales, intervención cambiaria,
+             reservas internacionais, intervenção cambial, swap cambial,
+             riserve ufficiali, riserve valutarie,
+             為替介入, 外貨準備, 外汇储备, 外汇干预,
+             валютн* интервенци*, золотовалютн* резерв*, международн* резерв*, валютн* своп*]
+    weak: [exchange rate*, foreign exchange, currency, depreciation, appreciation, dollar funding,
+           Wechselkurs*, taux de change, tipo de cambio, taxa de câmbio, câmbio, tasso di cambio,
+           為替, 汇率, валютн* курс*]
+
+  - code: payments_infrastructure
+    label: Платёжные системы и рыночная инфраструктура
+    short: Платежи и инфраструктура
+    weight: 10
+    strong: [payment system*, payments system*, instant payment*, fast payment*,
+             real time gross settlement, RTGS, TARGET2, T2S, TIPS, Fedwire, FedNow, CHAPS, SWIFT,
+             cross border payment*, payment service*, financial market infrastructure*,
+             central counterpart*, CCP*, clearing house*, settlement system*,
+             central securities depositor*, CPMI, card scheme*, retail payment*, wholesale payment*,
+             Pix, open banking, open finance, ISO 20022, payment and settlement, interchange fee*,
+             access to cash,
+             Zahlungsverkehr*, Zahlungssystem*, Echtzeitüberweisung*,
+             système* de paiement, paiement* instantané*, moyens de paiement,
+             sistema* de pagos, pagos instantáneos, medios de pago,
+             sistema* de pagamentos, pagamento* instantâneo*, meios de pagamento, arranjo* de pagamento,
+             sistema dei pagamenti, sistemi di pagamento, pagamenti istantanei,
+             決済システム, 資金決済, 支付系统, 支付清算, 跨境支付,
+             платёжн* систем*, платежн* систем*, мгновенн* платеж*, трансграничн* платеж*]
+    weak: [payment*, settlement, clearing, banknote*, cash, remittance*, Bargeld*, 決済]
+
+  - code: digital_currency_crypto
+    label: Цифровые валюты и криптоактивы
+    short: Цифровые валюты
+    weight: 15
+    strong: [central bank digital currenc*, CBDC*, digital euro, digital pound, digital dollar,
+             digital yuan, e-CNY, e-krona, digital rupee, e-rupee, Drex, stablecoin*, crypto asset*,
+             cryptoasset*, cryptocurrenc*, tokenisation, tokenization, tokenised*, tokenized*,
+             distributed ledger*, DLT, blockchain, Bitcoin, virtual asset*, digital asset*, MiCA,
+             unified ledger, DeFi, decentralised finance, decentralized finance, digital money,
+             digital currenc*,
+             digitale* Euro, Kryptowert*, Kryptowährung*, Digitalwährung*, digitales Zentralbankgeld,
+             euro numérique, monnaie numérique, crypto actif*, cryptoactif*, MNBC,
+             euro digital, moneda digital, criptoactivo*, criptomoneda*,
+             real digital, moeda digital, criptoativo*, criptomoeda*, ativos virtuais,
+             euro digitale, moneta digitale, cripto attività, criptovalut*,
+             中央銀行デジタル通貨, デジタル通貨, 暗号資産, ステーブルコイン,
+             数字人民币, 数字货币, 加密资产, 稳定币,
+             цифров* валют*, цифров* рубл*, криптовалют*, криптоактив*, стейблкоин*, ЦВЦБ]
+    weak: [crypto, token*, digital finance, wallet*]
+
+  - code: aml_sanctions
+    label: ПОД/ФТ и санкции
+    short: ПОД/ФТ и санкции
+    weight: 20
+    strong: [anti money laundering, AML, AML/CFT, money laundering, terrorist financing,
+             counter terrorist financing, financing of terrorism, CFT, FATF, sanction*,
+             asset freeze*, frozen assets, immobilised assets, immobilized assets, export control*,
+             OFAC, restrictive measures, know your customer, KYC, beneficial owner*,
+             suspicious transaction*, suspicious activity report*, proliferation financing,
+             financial crime*, embargo*,
+             Geldwäsche*, Terrorismusfinanzierung, Sanktion*,
+             blanchiment*, financement du terrorisme, LCB-FT, gel des avoirs,
+             blanqueo de capitales, lavado de dinero, lavado de activos, financiación del terrorismo, sancion*,
+             lavagem de dinheiro, financiamento do terrorismo, PLD/FT, sanções,
+             riciclaggio, antiriciclaggio, finanziamento del terrorismo, sanzion*,
+             マネー・ローンダリング, マネロン, 制裁, テロ資金, 反洗钱, 恐怖融资,
+             # без общего «санкци*»: «штрафные санкции» в сообщениях надзора — это взыскания
+             ПОД/ФТ, отмывани*, финансировани* терроризма, заморож* актив*, санкционн*,
+             международн* санкци*, экономическ* санкци*, финансов* санкци*, санкци* в отношении,
+             санкци* против]
+    weak: [illicit, compliance failure*, penalt*, fined]
+
+  - code: cyber_operational
+    label: Кибербезопасность и операционная устойчивость
+    short: Киберриски
+    weight: 10
+    strong: [cyber*, operational resilience, operational risk, ICT risk, third party risk,
+             outsourcing, cloud service provider*, critical third part*, DORA,
+             Digital Operational Resilience Act, IT outage*, business continuity, post quantum,
+             quantum safe, data breach*, ransomware, information security, incident reporting,
+             penetration test*, TIBER,
+             operationelle* Resilienz, IT-Sicherheit, Auslagerung*,
+             résilience opérationnelle, risque informatique, externalisation,
+             ciber*, resiliencia operativa, riesgo operacional,
+             resiliência operacional, segurança cibernética, cibern*,
+             resilienza operativa, rischio informatico,
+             サイバー, オペレーショナル・レジリエンス, 网络安全, 运营韧性,
+             кибер*, операционн* устойчивост*, информационн* безопасност*]
+    weak: [outage*, incident*, IT system*, technology risk*, resilience]
+
+  - code: climate_esg
+    label: Климатические риски и устойчивое финансирование
+    short: Климат и ESG
+    weight: 8
+    strong: [climate*, green finance, sustainable finance, sustainability, ESG, net zero,
+             transition risk*, physical risk*, NGFS, green bond*, carbon, biodiversity,
+             nature related, greenwashing, transition plan*, environmental risk*,
+             Klima*, Nachhaltigkeit*, nachhaltig*,
+             climat*, finance durable, finance verte, durabilité,
+             climátic*, finanzas sostenibles, sostenibilidad,
+             finanças sustentáveis, sustentabilidade,
+             finanza sostenibile, sostenibilità,
+             気候変動, 気候関連, サステナブル, 气候, 绿色金融, 可持续,
+             климат*, устойчив* финансировани*, зелён* финанс*, зелен* финанс*]
+    weak: [green, environmental, emissions, sustainable]
+
+  - code: macro_outlook
+    label: Макроэкономика, инфляция и прогнозы
+    short: Макроэкономика
+    weight: 8
+    strong: [inflation, economic outlook, economic projections, macroeconomic projections,
+             staff projections, GDP, gross domestic product, economic growth, labour market,
+             labor market, unemployment, consumer price*, CPI, HICP, PCE, wage growth, productivity,
+             recession, economic activity, output gap, economic bulletin, inflation report,
+             inflation expectations, beige book, tariff*, trade war, supply shock*, fiscal policy,
+             public debt, sovereign debt, economic forecast*, economic conditions,
+             Inflation*, Konjunktur*, Wirtschaftswachstum, Arbeitsmarkt, Verbraucherpreis*,
+             Wirtschaftslage, Monatsbericht,
+             croissance économique, perspectives économiques, marché du travail, conjoncture,
+             inflación, crecimiento económico, perspectivas económicas, mercado laboral,
+             inflação, crescimento econômico, perspectivas econômicas, mercado de trabalho, IPCA, PIB,
+             inflazione, crescita economica, prospettive economiche, mercato del lavoro, PIL,
+             物価, 展望レポート, 景気, インフレ, 短観, 通胀, 经济增长, 国内生产总值,
+             инфляци*, экономическ* рост*, ВВП, рынок труда]
+    weak: [economy, economic, growth, prices, demand, consumption, investment, outlook, forecast*,
+           projection*, exports, imports, wages, Wirtschaft*, économie, economía, economia, 経済, 经济]
+
+  - code: statistics_data
+    label: Статистика и данные
+    short: Статистика
+    weight: 3
+    strong: [statistic*, statistical release, data release, balance of payments,
+             international investment position, monetary aggregates, money stock, money supply,
+             bank lending survey, credit aggregates, flow of funds, interest rate statistics,
+             securities statistics, time series, consolidated financial statement,
+             weekly financial statement, monetary developments, monetary base,
+             Statistik*, Zahlungsbilanz, Geldmenge*,
+             statistique*, balance des paiements, agrégats monétaires,
+             estadística*, balanza de pagos, agregados monetarios,
+             estatística*, balanço de pagamentos, agregados monetários, relatório de poupança,
+             bilancia dei pagamenti, aggregati monetari,
+             統計, マネーストック, 国際収支, マネタリーベース, 営業毎旬報告, 统计, 国际收支, 货币供应量,
+             статистик*, платёжн* баланс*, платежн* баланс*, денежн* агрегат*]
+    weak: [data, survey, figures, index]
+
+  - code: consumer_conduct
+    label: Защита потребителей и поведенческий надзор
+    short: Потребители и рынок
+    weight: 5
+    strong: [consumer protection, consumer duty, financial consumer*, mis selling, misselling, scam*,
+             fraud*, unauthorised firm*, unauthorized firm*, clone firm*, investor protection,
+             warning list, investor alert*, financial literacy, financial education,
+             financial inclusion, complaint*, conduct risk, market abuse, insider dealing,
+             insider trading, market manipulation, redress, consumer credit, buy now pay later, BNPL,
+             retail investor*,
+             Verbraucherschutz*, Anlegerschutz*, Finanzbildung, Betrug*,
+             protection des consommateurs, protection de la clientèle, éducation financière,
+             inclusion financière, arnaque*,
+             protección al consumidor, educación financiera, inclusión financiera,
+             proteção ao consumidor, educação financeira, inclusão financeira, cidadania financeira, golpe*,
+             tutela dei consumatori, tutela della clientela, educazione finanziaria, truff*, frod*,
+             利用者保護, 金融教育, 詐欺, 消费者保护, 诈骗,
+             защит* прав потребител*, финансов* грамотност*, мошенничеств*, финансов* доступност*]
+    weak: [consumer*, customers, warning, retail]
+
+  - code: fintech_ai
+    label: Финтех и искусственный интеллект
+    short: Финтех и ИИ
+    weight: 8
+    strong: [artificial intelligence, AI, machine learning, generative AI, large language model*,
+             fintech*, suptech, regtech, innovation hub, regulatory sandbox, big tech*, bigtech*,
+             digital innovation, digitalisation, digitalization, digital transformation,
+             embedded finance, cloud computing, quantum computing,
+             Künstliche* Intelligenz, KI, Digitalisierung,
+             intelligence artificielle, inteligencia artificial, digitalización,
+             inteligência artificial, digitalização, intelligenza artificiale, digitalizzazione,
+             人工知能, フィンテック, 生成AI, 人工智能, 金融科技,
+             искусственн* интеллект*, ИИ, финтех*, цифровизаци*]
+    weak: [technology, digital, innovation, data analytics, algorithm*, sandbox]
+
+  - code: nbfi_insurance
+    label: Небанковский финансовый сектор
+    short: НФО и страхование
+    weight: 8
+    strong: [non bank financial intermediat*, non bank*, nonbank*, NBFI, shadow banking,
+             investment fund*, money market fund*, MMF*, hedge fund*, private credit, private equity,
+             insurance, insurer*, reinsur*, pension fund*, Solvency II, asset manager*,
+             asset management, open ended fund*, family office*, margin call*, securities financing,
+             broker dealer*, securities firm*, investment firm*, capital markets union,
+             savings and investments union, securitisation, securitization, covered bond*,
+             Versicher*, Investmentfonds, Pensionsfonds, Schattenbank*, Verbriefung*, Nichtbanken*,
+             assurance*, assureur*, fonds d'investissement, fonds de pension, titrisation,
+             aseguradora*, fondos de inversión, fondos de pensiones, titulización,
+             seguradora*, fundos de investimento, fundos de pensão, securitização,
+             assicura*, fondi di investimento, fondi pensione, cartolarizzazion*,
+             保険, 投資信託, ノンバンク, 年金基金, 保险, 非银行, 投资基金, 影子银行,
+             небанковск*, страхов*, инвестиционн* фонд*, пенсионн* фонд*, секьюритизаци*]
+    weak: [fund*, investors, market based finance, seguro*]
+
+  - code: resolution_crisis
+    label: Урегулирование несостоятельности и кризисное управление
+    short: Урегулирование и кризисы
+    weight: 20
+    strong: [bank resolution, resolution plan*, resolution regime, resolution framework, resolvab*,
+             bail in, bailout, bail out, deposit insurance, deposit guarantee, deposit protection,
+             bank failure*, failed bank*, failing bank*, receivership, wind down, winding up,
+             bridge bank, emergency liquidity assistance, crisis management, Single Resolution,
+             recovery plan*, recovery and resolution, too big to fail, insolvency, conservatorship,
+             emergency lending, emergency loan*, special administration,
+             Abwicklung*, Einlagensicherung*, Bankenabwicklung, Insolvenz*, Bankenrettung,
+             résolution bancaire, garantie des dépôts, faillite*, renflouement,
+             resolución bancaria, garantía de depósitos, quiebra*,
+             resolução bancária, liquidação extrajudicial, garantia de depósitos, falência*,
+             risoluzione bancaria, garanzia dei depositi, liquidazione coatta, falliment*,
+             破綻処理, 預金保険, 経営破綻, 存款保险, 风险处置,
+             урегулировани* несостоятельност*, страховани* вклад*, санаци*, отзыв* лицензи*, банкротств*]
+    weak: [resolution, failure, crisis, emergency, distress*, collapse*, turmoil, rescue]
+
+  - code: russia_related
+    label: Россия и связанные юрисдикции
+    short: Россия
+    weight: 0              # в приоритете учитывается отдельным триггером, чтобы не считать дважды
+    strong: [Russia*, Russian Federation, Bank of Russia, Central Bank of the Russian Federation,
+             rouble*, ruble*, Moscow Exchange, Belarus*, Eurasian Economic Union, EAEU, BRICS,
+             Russland*, russisch*, Rubel, Russie, russe*, Rusia, ruso*, rusa*, rublo*,
+             Rússia, russo*, russa, russi, ロシア, ルーブル, 俄罗斯, 卢布, Rusya,
+             Росси*, российск*, рубл*, Беларус*, ЕАЭС, БРИКС]
+    weak: [Ukraine, Ukrainian, geopolitical*, Euroclear]
+
+  - code: international_cooperation
+    label: Международное сотрудничество
+    short: Международное сотрудничество
+    weight: 5
+    strong: [memorandum of understanding, MoU, G20, G7, IMF, International Monetary Fund, World Bank,
+             Article IV, FSAP, Financial Stability Board, Bank for International Settlements, IOSCO,
+             international cooperation, bilateral cooperation, cross border cooperation,
+             technical assistance, technical cooperation, peer review, standard setting bod*,
+             joint statement, central bank cooperation, ASEAN,
+             Internationaler Währungsfonds, IWF, internationale Zusammenarbeit, Absichtserklärung,
+             Fonds monétaire international, coopération internationale, protocole d'accord,
+             Fondo Monetario Internacional, cooperación internacional, memorando de entendimiento,
+             Fundo Monetário Internacional, cooperação internacional, memorando de entendimento,
+             Fondo monetario internazionale, cooperazione internazionale, protocollo d'intesa,
+             国際通貨基金, 国際協力, 覚書, 国际货币基金组织, 国际合作, 谅解备忘录,
+             МВФ, Международн* валютн* фонд*, Всемирн* банк*, международн* сотрудничеств*,
+             меморандум* о взаимопонимани*, соглашени* о сотрудничеств*, техническ* помощ*]
+    weak: [international, cooperation, bilateral, multilateral, delegation, BIS, FSB,
+           делегаци*, сотрудничеств*]
+
+  - code: governance_org
+    label: Организационные вопросы
+    short: Оргвопросы
+    weight: 0
+    # без общего «vacanc*»: «vacancy rates» — показатель рынка недвижимости и труда, а не объявление о найме
+    strong: [appoint*, reappoint*, nomination, resign*, term of office, board member*,
+             vacancy notice*, vacancy announcement*, current vacancies, job opening*,
+             recruitment, career*, annual report, annual accounts, financial statements,
+             organisational, organizational, reorganisation, reorganization, commemorative coin*,
+             collector coin*, new banknote*, museum, visitor centre, call for papers, award*, prize,
+             anniversary, public holiday*, procurement, meeting dates, webcast, podcast, open day,
+             internship*, scholarship*, strategic plan, notational vote,
+             Personalie*, Ernennung*, Stellenangebot*, Geschäftsbericht, Gedenkmünze*, Sammlermünze*,
+             nomination*, recrutement, rapport annuel, pièce* commémorative*, colloque,
+             nombramiento*, informe anual, moneda* conmemorativa*,
+             nomeação, nomeações, relatório anual, moeda* comemorativa*, concurso público,
+             relazione annuale, moneta commemorativa, convegno, concorso*,
+             人事, 採用, 記念貨幣, 人事任免,
+             назначени*, вакансии, годов* отчёт*, памятн* монет*]
+    weak: [event*, conference, seminar, workshop, agenda, visit, staff, governance, retire*]
+
+# --------------------------------------------------------------------------------------------
+# Типы документов. Порядок важен: первое сработавшее правило определяет тип.
+# Проход 1 — url_patterns у типов с url_decisive: true (раздел сайта надёжнее заголовка);
+# проход 2 — термины и регулярные выражения по заголовку; проход 3 — остальные url_patterns.
+# points — вклад типа документа в приоритет.
+# cap    — потолок уровня приоритета для типа (low | medium); снимается триггерами с uncapped: true.
+# --------------------------------------------------------------------------------------------
+doc_types:
+  - code: policy_decision
+    label: Решение по денежно-кредитной политике
+    short: Решение по ДКП
+    points: 50
+    title: [FOMC statement, monetary policy decision*, monetary policy statement, interest rate decision*,
+            rate decision, policy rate decision, rate announcement, monetary policy assessment,
+            statement on monetary policy, monetary policy announcement, official cash rate,
+            interest rate announcement, policy rate unchanged, bank rate maintained, bank rate reduced,
+            bank rate increased, decision of the Monetary Policy Committee,
+            Monetary Policy Committee decision*, maintains policy rate, lowers policy rate,
+            raises policy rate, cuts policy rate, holds policy rate, reduces the policy rate,
+            keeps the policy rate, leaves the policy rate, policy interest rate,
+            Zinsentscheid*, Geldpolitische Beschlüsse, Geldpolitischer Beschluss,
+            décisions de politique monétaire, décision de politique monétaire,
+            decisiones de política monetaria, decisión de política monetaria,
+            decisão do Copom, Copom reduz, Copom mantém, Copom eleva,
+            decisioni di politica monetaria, 当面の金融政策運営,
+            ключев* ставк*, учётн* ставк*, учетн* ставк*, базов* ставк*, ставк* рефинансирования]
+    # «Policy rate raised to 2 per cent», «Norges Bank keeps policy rate unchanged», «CNB increases interest rates»
+    title_regex:
+      - '(?i)\b(?:policy|key|bank|repo|cash|base|benchmark|interest|deposit)\s+(?:interest\s+)?rates?\b.{0,25}\b(?:raised|lowered|cut|reduced|increased|unchanged|maintained|held|kept|left)\b'
+      - '(?i)\b(?:raises?|lowers?|cuts?|reduces?|increases?|maintains?|holds?|keeps?|leaves?)\b.{0,25}\b(?:policy|key|bank|repo|cash|base|benchmark|interest)\s+(?:interest\s+)?rates?\b'
+
+  - code: minutes
+    label: Протокол / резюме обсуждения
+    short: Протокол
+    points: 30
+    title: [minutes, summary of opinions, summary of deliberations, monetary policy account*,
+            account of the monetary policy meeting, meeting account, summary record,
+            Protokoll*, compte rendu, procès verbal, acta de la, minuta de, ata do Copom,
+            ata da reunião, verbale, 議事要旨, 主な意見, 議事録]
+
+  - code: testimony
+    label: Выступление в парламенте
+    short: Парламентские слушания
+    points: 25
+    url_decisive: true
+    url_patterns: ['/testimony/']
+    title: [testimony, hearing before, statement before the, before the Committee,
+            report to the Congress, parliamentary hearing, appearance before, Treasury Committee,
+            hearing of the Committee, Anhörung, audition devant, comparecencia, audiência pública, audizione]
+
+  - code: interview
+    label: Интервью
+    short: Интервью
+    points: 15
+    url_decisive: true
+    url_patterns: ['/press/inter/', '/interviews?/']
+    title: [interview, Interview mit, entretien avec, entrevista, intervista, インタビュー]
+
+  - code: speech
+    label: Выступление
+    short: Выступление
+    points: 15
+    url_decisive: true
+    url_patterns: ['/speech(es)?/', '/press/key/', '/reden/', '/discours/', '/remarks/', '/speeches-and-presentations/']
+    title: [speech, remarks, keynote, address by, lecture, welcome address, opening statement,
+            fireside chat, panel discussion, Rede, Vortrag, discours, allocution, discurso,
+            intervención de, pronunciamento, intervento, 講演, 挨拶]
+
+  - code: enforcement
+    label: Надзорные меры
+    short: Надзорные меры
+    points: 25
+    title: [enforcement action*, enforcement proceeding*, takes action against, cease and desist, consent order,
+            civil money penalt*, prohibition order,
+            fines, fined, penalty imposed, imposes penalty, imposes monetary penalty, monetary penalty,
+            sanctions imposed, administrative sanction*, administrative penalt*, disciplinary action,
+            reprimand*, revokes licen*, licence revoked, license revoked, withdrawal of the authorisation,
+            withdraws authoris*, censure*, final notice, written agreement, supervisory measure*,
+            sentenced, charged with, charge against, files charge*, prosecution,
+            Bußgeld*, Maßnahme* gegen, sanction prononcée, multa*, penalidade*, provvediment* sanzionator*,
+            課徴金, 業務改善命令, 行政処分,
+            за нарушение требований, за нарушени* законодательств*, мер* воздействия,
+            приостановлен* действи* лицензи*, отозван* лицензи*, отзыв* лицензи*, аннулирован* лицензи*,
+            наложен* штраф*, оштрафован*]
+
+  - code: consultation
+    label: Консультация / проект документа
+    short: Консультация
+    points: 30
+    title: [consultation, consults on, seeks comment*, request for comment*, invites comment*,
+            request for information, call for evidence, proposed rule*, proposes, proposal to,
+            notice of proposed rulemaking, draft guideline*, draft regulation, exposure draft,
+            public comment*, feedback statement, Konsultation*, consultation publique,
+            consulta pública, consultazione, 意見募集, パブリックコメント]
+    title_regex: ['\bCP\d{1,2}/\d{2}\b']
+
+  - code: regulation
+    label: Нормативный акт / регуляторное письмо
+    short: Нормативный акт
+    points: 30
+    url_patterns: ['/circular', '/notification', '/guideline', '/prudential-regulation/publication/']
+    title: [final rule*, regulation, directive, circular, guideline*, supervisory guidance, final guidance,
+            issues guidance, guidance on, notification, policy statement, supervisory statement,
+            prudential standard*, rulebook, amendments to, amendment of, master direction*, directions,
+            legal act, implementing technical standard*, regulatory technical standard*, handbook,
+            code of conduct, supervisory letter, interagency statement,
+            Verordnung, Rundschreiben, Richtlinie*, Allgemeinverfügung, règlement, circulaire,
+            reglamento, resolução, instrução normativa, circolare, provvedimento, disposizioni,
+            告示, 監督指針, 通達]
+    title_regex: ['\b(?:PS|SS)\d{1,2}/\d{2}\b']
+
+  - code: statistics
+    label: Статистический релиз
+    short: Статистика
+    points: 5
+    cap: medium
+    url_decisive: true
+    url_patterns: ['/press/stats/', '/statistics/', '/statistik', '/statistiques/', '/estadisticas/', '/estatisticas/']
+    title: [statistic*, statistical release, data release, money stock, monetary aggregates,
+            balance of payments, monetary developments, interest rate statistics,
+            consolidated financial statement, weekly financial statement, weekly report, weekly return,
+            monetary base, bank lending survey, figures for, results of the survey,
+            Statistik*, statistique*, estadística*, estatística*, cambi di riferimento,
+            統計, マネーストック, マネタリーベース, 営業毎旬報告]
+
+  - code: report
+    label: Доклад / обзор
+    short: Доклад
+    points: 20
+    title: [financial stability report, financial stability review, monetary policy report,
+            inflation report, economic bulletin, annual report, quarterly bulletin, quarterly report,
+            report on, review of, outlook, bulletin, peer review, report, reports,
+            Monatsbericht, Finanzstabilitätsbericht, Geschäftsbericht, rapport, informe, relatório,
+            rapporto, relazione, bollettino, 展望レポート, 金融システムレポート, 報告書, レポート]
+
+  - code: market_operation
+    label: Операции и аукционы
+    short: Операции / аукционы
+    points: 0
+    cap: medium
+    title: [tender result*, auction result*, results of the tender, tender*, auction*,
+            open market operation*, repo operation*, money market operations, exchange fund bills,
+            government securities, treasury bills, issuance of,
+            Tenderergebnis*, Aufstockung, adjudication, subasta*, leilão, leilões, asta, aste, 入札, オペ]
+
+  - code: research
+    label: Исследование / аналитическая записка
+    short: Исследование
+    points: 0
+    cap: medium            # исследовательские работы не отражают позицию института
+    url_decisive: true
+    url_patterns: ['/working-?papers?/', '/staff-working-paper/', '/discussion-papers?/', '/occasional-papers?/',
+                   '/scpwps/', '/econres/', '/research/', '/blog/']
+    title: [working paper*, staff working paper, discussion paper*, occasional paper*, staff report*,
+            staff memo, research paper*, economic letter, FEDS notes, research bulletin, technical paper*,
+            policy brief, blog, economic note*,
+            Diskussionspapier*, Forschung*, document de travail, documento de trabajo,
+            trabalho para discussão, temi di discussione, questioni di economia e finanza,
+            ワーキングペーパー, 調査論文, 日銀レビュー]
+
+  - code: announcement
+    label: Объявление / анонс
+    short: Объявление
+    points: -10
+    title: [announcement, media advisory, notice, invitation, save the date, calendar, schedule,
+            upcoming, will be published, to be released, webcast, registration,
+            vacancy notice*, vacancy announcement*, current vacancies, job opening*,
+            appointment*, appoints, appointed, notational vote,
+            Ankündigung, Terminhinweis, Einladung, お知らせ, 公表予定]
+
+  - code: press_release
+    label: Пресс-релиз
+    short: Пресс-релиз
+    points: 15
+    url_patterns: ['/press/pr/', '/press-?releases?/', '/media-?releases?/', '/news-?releases?/']
+    title: [press release, media release, news release, Pressemitteilung, Pressenotiz,
+            communiqué de presse, nota de prensa, nota à imprensa, comunicato stampa]
+
+  - code: other
+    label: Иное
+    short: Иное
+    points: 0
+
+# --------------------------------------------------------------------------------------------
+# Приоритет. Сумма баллов: тип документа + значимость института + две самые весомые темы +
+# триггеры − понижения. Результат — подсказка аналитику, а не решение: уровень всегда можно
+# изменить вручную, и в карточке видно, из чего он сложился.
+# --------------------------------------------------------------------------------------------
+priority:
+  thresholds: {high: 60, medium: 30}
+  institution_points: {3: 15, 2: 8, 1: 0}
+  topics_counted: 2
+  triggers:
+    - code: russia
+      label: Упоминание России или связанных юрисдикций
+      points: 30
+      uncapped: true
+      terms: [Russia*, Russian Federation, Bank of Russia, rouble*, ruble*, Belarus*, EAEU, BRICS,
+              Russland*, russisch*, Russie, Rusia, Rússia, ロシア, 俄罗斯, Росси*, российск*, рубл*]
+    - code: emergency
+      label: Внеплановое или экстренное решение
+      points: 35
+      uncapped: true
+      # только словосочетания: одиночное «emergency» встречается в названиях разделов и инструментов
+      terms: [emergency meeting, emergency rate*, emergency cut*, emergency decision*, emergency measure*,
+              emergency session, emergency action*, unscheduled, extraordinary meeting, out of cycle,
+              inter meeting, intermeeting, ad hoc meeting, außerplanmäßig*, Sondersitzung,
+              réunion extraordinaire, reunión extraordinaria, reunião extraordinária,
+              riunione straordinaria, 臨時会合, 緊急]
+    - code: fx_intervention
+      label: Валютная интервенция
+      points: 30
+      uncapped: true
+      terms: [foreign exchange intervention*, FX intervention*, currency intervention*,
+              intervened in the foreign exchange market, Devisenmarktintervention*, 為替介入,
+              intervención cambiaria, intervenção cambial]
+    - code: bank_distress
+      label: Проблемы банка или кризисные меры
+      points: 30
+      uncapped: true
+      terms: [bank failure*, failed bank*, failing bank*, receivership, bail in, bailout,
+              emergency liquidity assistance, emergency lending, bank run, liquidação extrajudicial,
+              special administration, moratorium, revokes banking licen*, 経営破綻, 破綻処理]
+    - code: sanctions
+      label: Санкционная повестка
+      points: 25
+      uncapped: true
+      # без общего «sanctions on»: так пишут и об административных взысканиях с отдельных лиц
+      terms: [sanctions against, sanctions regime, sanctions evasion, sanctions compliance,
+              economic sanctions, financial sanctions, international sanctions, sanctions list*,
+              sanctioned entit*, sanctioned countr*, asset freeze*, frozen assets,
+              immobilised assets, immobilized assets, restrictive measures, export control*,
+              Sanktionen gegen, 経済制裁, 金融制裁, санкционн*, международн* санкци*,
+              экономическ* санкци*, финансов* санкци*, санкци* в отношении, санкци* против]
+    - code: flagship_report
+      label: Ключевой периодический доклад
+      points: 20
+      terms: [financial stability report, financial stability review, monetary policy report,
+              inflation report, financial system review, annual economic report, economic bulletin,
+              beige book, summary of economic projections, Finanzstabilitätsbericht,
+              展望レポート, 金融システムレポート, relatório de estabilidade financeira,
+              relatório de inflação, relatório de política monetária,
+              rapporto sulla stabilità finanziaria, informe de estabilidad financiera,
+              rapport sur la stabilité financière]
+    - code: rate_change
+      label: Изменение ставки
+      points: 20
+      terms: [rate cut*, rate hike*, cuts rate*, raises rate*, lowers rate*, reduces policy rate,
+              lowers policy rate, raises policy rate, cuts policy rate, cuts interest rate*,
+              raises interest rate*, lowers interest rate*, rate raised, rate lowered, rate reduced,
+              rate increased, rate cut to, basis points, Zinssenkung*, Zinserhöhung*,
+              increases interest rate*, reduces interest rate*, increases policy rate,
+              reduz a taxa, eleva a taxa, 利下げ, 利上げ,
+              повышени* учетной ставки, снижени* учетной ставки, повышени* ключевой ставки,
+              снижени* ключевой ставки, повысил* учетную ставку, снизил* учетную ставку,
+              повысил* ключевую ставку, снизил* ключевую ставку]
+    - code: swap_lines
+      label: Своп-линии между центральными банками
+      points: 20
+      terms: [swap line*, liquidity swap, currency swap arrangement*, bilateral swap]
+    - code: systemic
+      label: Признаки системного стресса
+      points: 15
+      terms: [systemic risk*, contagion, financial crisis, banking crisis, market turmoil, market stress,
+              liquidity crisis, Systemrisik*, crise financière, crisis financiera, crise financeira]
+    - code: capital_rules
+      label: Изменение требований к капиталу или ликвидности
+      points: 10
+      terms: [capital requirement*, capital buffer*, countercyclical capital buffer, CCyB, Basel III,
+              leverage ratio, liquidity coverage ratio, large exposure*, risk weight*]
+  penalties:
+    - code: routine
+      label: Рутинная или техническая публикация
+      points: -25
+      terms: [tender result*, auction result*, results of the tender, money market operations as on,
+              exchange fund bills, treasury bills, tap issue, Aufstockung, Tenderergebnis*,
+              vacancy notice*, vacancy announcement*, current vacancies,
+              recruitment, job opening*, career*, commemorative coin*, collector coin*, banknote*,
+              call for papers, award*, prize, anniversary, museum, public holiday*, office closure,
+              webcast, media advisory, save the date, podcast, annual conference, research conference,
+              exhibition, internship*, scholarship*, notational vote, sunshine act,
+              入札, Gedenkmünze*, Sammlermünze*, leilão, leilões, subasta*, consumer warning,
+              warning list, clone firm*, unauthorised firm*, investor alert*, scam*]

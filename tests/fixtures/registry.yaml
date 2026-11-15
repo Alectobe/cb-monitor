@@ -1,0 +1,54 @@
+# Малый реестр для тестов: два центральных банка и агрегатор.
+version: "test"
+approval:
+  approved_by: "тестовый реестр"
+
+countries:
+  "US": {name: США, region: Северная Америка}
+  "JP": {name: Япония, region: Азия и Океания}
+  "INT": {name: Международные организации, region: Международные организации}
+
+institutions:
+  - key: us-frb
+    name: Board of Governors of the Federal Reserve System
+    name_ru: Совет управляющих ФРС
+    short: ФРС
+    country: "US"
+    kind: central_bank
+    weight: 3
+    timezone: America/New_York
+    domains: [federalreserve.gov]
+    aliases: [Federal Reserve System]
+    sources:
+      - {key: frb-all, name: Все пресс-релизы, url: "https://www.federalreserve.gov/feeds/press_all.xml",
+         language: en, doc_type_default: press_release}
+      - {key: frb-monetary, name: ДКП, url: "https://www.federalreserve.gov/feeds/press_monetary.xml",
+         language: en, doc_type_default: press_release, topic_hints: {monetary_policy: 2}}
+      - {key: frb-speeches, name: Выступления, url: "https://www.federalreserve.gov/feeds/speeches.xml",
+         language: en, doc_type: speech}
+
+  - key: jp-boj
+    name: Bank of Japan
+    name_ru: Банк Японии
+    short: Банк Японии
+    country: "JP"
+    kind: central_bank
+    weight: 3
+    timezone: Asia/Tokyo
+    domains: [boj.or.jp]
+    sources:
+      - {key: boj-en, name: Новое (англ.), url: "https://www.boj.or.jp/en/rss/whatsnew.xml", language: en}
+      - {key: boj-ja, name: Новое (яп.), url: "https://www.boj.or.jp/rss/whatsnew.xml", language: ja}
+
+  - key: int-bis
+    name: Bank for International Settlements
+    name_ru: Банк международных расчётов
+    short: БМР
+    country: "INT"
+    kind: international
+    weight: 3
+    timezone: Europe/Zurich
+    domains: [bis.org]
+    sources:
+      - {key: bis-cbspeeches, name: Выступления руководителей ЦБ, url: "https://www.bis.org/doclist/cbspeeches.rss",
+         language: en, doc_type: speech, tier: B, origin: aggregator}
