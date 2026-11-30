@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Тесты (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: cbm_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements*.txt
+            constraints.txt
+      - name: Зависимости
+        run: pip install -r requirements-dev.txt -c constraints.txt
+      - name: Статическая проверка
+        run: python -m pyflakes cbmonitor tests
+      - name: Тесты
+        env:
+          CBM_TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+psycopg://postgres:test@127.0.0.1:5432/cbm_test' || '' }}
+        run: python -m pytest
+
+  docker:
+    name: Сборка и запуск в Docker
+    runs-on: ubuntu-latest
+    env:
+      CBM_SCHEDULER: "0"  # из CI на сайты регуляторов не ходим
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка образов
+        run: docker compose build
+      - name: Запуск и ожидание готовности
+        run: docker compose up -d --wait --wait-timeout 300
+      - name: Проверка через веб-шлюз
+        run: bash deploy/smoke-test.sh http://127.0.0.1:8080
+      - name: Журналы сервисов
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Остановка
+        if: always()
+        run: docker compose down -v

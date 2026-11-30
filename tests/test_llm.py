@@ -137,6 +137,12 @@ def test_sdk_errors_are_split_into_retry_stop_and_record():
             annotate(Annotator("claude-opus-5-5", FakeClient(_sdk_error(cls, status))))
     rejected = annotate(Annotator("claude-opus-5-5", FakeClient(_sdk_error(anthropic.BadRequestError, 400))))
     assert rejected["status"] == "failed" and "400" in rejected["error"]
+    # без ключа SDK бросает TypeError при запросе: это отключение аннотаций с причиной, а не сбой в журнале
+    no_key = TypeError('"Could not resolve authentication method. Expected one of api_key, auth_token, or credentials"')
+    with pytest.raises(AnnotatorUnavailable, match="учётные данные"):
+        annotate(Annotator("claude-opus-5-5", FakeClient(no_key)))
+    with pytest.raises(TypeError):  # прочие TypeError — ошибки программы, их не маскируем
+        annotate(Annotator("claude-opus-5-5", FakeClient(TypeError("unexpected keyword argument"))))
 
 
 # ----------------------------------------------------------------------------- в составе сбора

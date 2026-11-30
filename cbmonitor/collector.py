@@ -31,7 +31,8 @@ from .ingest import (
     page_text_of,
     parse_source,
 )
-from .llm import Annotator, AnnotatorBusy, AnnotatorUnavailable
+from .annotate import AnnotationWorker
+from .llm import Annotator
 from .models import Event, Fetch, Institution, Item, Source
 from .normalize import host_matches
 from .timeutil import iso_utc, utcnow
@@ -76,35 +77,67 @@ class RobotsCache:
 
 class Collector:
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None,
-                 annotator: Annotator | None = None) -> None:
+                 annotator: Annotator | None = None, *, annotations: bool = True) -> None:
+        """``annotations=False`` — аннотации готовит отдельный сервис, сборщик их не касается."""
         self.settings = settings
         self.fetcher = Fetcher(settings, transport)
         self.store = SnapshotStore(settings.snapshots_dir)
         self.robots = RobotsCache(self.fetcher, settings.user_agent)
-        self._annotator = annotator
-        self.llm_disabled: str | None = None  # причина, по которой аннотации отключены до перезапуска
         self._pruned_at: datetime | None = None
         self._run_lock = threading.Lock()
+        self._queue_lock = threading.Lock()
+        self._queued = 0  # ручных проходов, ожидающих окончания текущего
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.status: dict[str, Any] = {
             "running": False, "phase": None, "done": 0, "total": 0,
             "started_at": None, "finished_at": None, "last": None,
         }
+        self.annotations = AnnotationWorker(settings, annotator, status=self.status) if annotations else None
+
+    @property
+    def llm_disabled(self) -> str | None:
+        """Причина, по которой аннотации отключены до перезапуска."""
+        return self.annotations.disabled if self.annotations else None
+
+    def start_background(self, *, source_ids: list[int] | None = None, trigger: str = "manual") -> bool:
+        """Запускает внеочередной проход в фоне. False — если сбор уже идёт.
+
+        Состояние «идёт сбор» выставляется до ответа: иначе опрос состояния сразу после запуска
+        увидел бы прошлый проход и решил, что сбор уже закончился.
+        """
+        with self._queue_lock:
+            if self.status["running"] or self._queued:
+                return False
+            self._queued += 1
+            self.status.update(running=True, phase="feeds", done=0, total=0)
+        threading.Thread(
+            target=self.run_once, name="cbmonitor-manual-collect", daemon=True,
+            kwargs={"source_ids": source_ids or None, "force": True, "trigger": trigger, "queued": True},
+        ).start()
+        return True
 
     # ------------------------------------------------------------------ один проход
 
     def run_once(self, *, source_ids: list[int] | None = None, force: bool = False,
-                 trigger: str = "schedule", pages: bool = True) -> dict[str, Any]:
-        """Опрос источников, которым пришёл срок (или указанных). Возвращает сводку прохода."""
-        if not self._run_lock.acquire(blocking=False):
+                 trigger: str = "schedule", pages: bool = True, queued: bool = False) -> dict[str, Any]:
+        """Опрос источников, которым пришёл срок (или указанных). Возвращает сводку прохода.
+
+        Плановый проход пропускается, если идёт другой. Ручной (``queued``) ждёт его окончания:
+        иначе запуск, о котором пользователю уже ответили «запущен», мог бы молча потеряться.
+        """
+        if not self._run_lock.acquire(blocking=queued):
             return {"skipped": "already_running"}
+        if queued:
+            with self._queue_lock:
+                self._queued -= 1
+            self.status.update(running=True, phase="feeds", done=0, total=0)
         summary: dict[str, Any] = {
             "trigger": trigger, "sources": 0, "ok": 0, "not_modified": 0, "unchanged": 0, "blocked": 0,
             "error": 0, "items_new": 0, "items_updated": 0, "pages_captured": 0, "annotated": 0, "errors": [],
         }
         want_pages = pages and self.settings.page_capture_enabled
-        want_llm = self.settings.llm_provider == "anthropic" and not self.llm_disabled
+        want_llm = bool(self.annotations and self.annotations.enabled and not self.annotations.disabled)
         try:
             now = utcnow()
             with database.read_session() as db:
@@ -158,7 +191,9 @@ class Collector:
             self._prune_fetch_log()
             return summary
         finally:
-            self.status.update(running=False, phase=None)
+            with self._queue_lock:
+                # ручной проход ждёт своей очереди — для интерфейса сбор продолжается
+                self.status.update(running=self._queued > 0, phase=None)
             if summary["sources"] or summary["pages_captured"] or summary["annotated"]:
                 self.status.update(finished_at=iso_utc(utcnow()), last=summary)
             self._run_lock.release()
@@ -308,62 +343,8 @@ class Collector:
     # ------------------------------------------------------------------ ИИ-аннотации (необязательно)
 
     def annotate(self, limit: int | None = None) -> int:
-        """Готовит русские аннотации для карточек без них: сначала высокий приоритет, затем свежие."""
-        settings = self.settings
-        if settings.llm_provider != "anthropic" or self.llm_disabled:
-            return 0
-        limit = limit or settings.llm_per_run
-        if limit <= 0:
-            return 0
-        if self._annotator is None:
-            try:
-                self._annotator = Annotator(settings.llm_model, use_fallbacks=settings.llm_fallbacks)
-            except Exception as exc:  # noqa: BLE001 — нет SDK или учётных данных: работаем без аннотаций
-                self.llm_disabled = str(exc) or type(exc).__name__
-                log.warning("ИИ-аннотации отключены: %s", self.llm_disabled)
-                return 0
-        levels = {"high": ["high"], "medium": ["high", "medium"]}.get(settings.llm_min_priority, ["high", "medium", "low"])
-        rank = case((Event.priority == "high", 0), (Event.priority == "medium", 1), else_=2)
-        with database.read_session() as db:
-            rows = db.execute(
-                select(Item.id, Item.title, Item.excerpt, Item.language, Institution.name)
-                .join(Event, Event.primary_item_id == Item.id)
-                .join(Institution, Institution.id == Item.institution_id)
-                .where(Item.annotation.is_(None), Item.language != "ru", Event.priority.in_(levels),
-                       Event.review_status != "rejected")
-                .order_by(rank, Event.event_time.desc())
-                .limit(limit)
-            ).all()
-        if not rows:
-            return 0
-        self.status.update(running=True, phase="annotations", done=0, total=len(rows))
-        done = 0
-        for item_id, title, excerpt, language, institution in rows:
-            try:
-                result = self._annotator.annotate(title=title, excerpt=excerpt, institution=institution, language=language)
-            except AnnotatorBusy as exc:
-                log.info("ИИ-аннотации отложены до следующего прохода: %s", exc)
-                break
-            except AnnotatorUnavailable as exc:
-                self.llm_disabled = str(exc)
-                log.warning("ИИ-аннотации отключены: %s", exc)
-                break
-            except Exception:  # noqa: BLE001
-                log.exception("Сбой подготовки аннотации для материала %s", item_id)
-                break
-            with database.write_session() as db:
-                item = db.get(Item, item_id)
-                if item is None:
-                    continue
-                item.annotation = result
-                if item.event_id:
-                    event = db.get(Event, item.event_id)
-                    if event is not None:
-                        recompute_event(db, event, get_taxonomy(settings.taxonomy_path), settings.preferred_languages)
-            if result.get("status") == "ok":
-                done += 1
-            self.status["done"] += 1
-        return done
+        """Готовит русские аннотации для карточек без них (если аннотации включены в этом процессе)."""
+        return self.annotations.run_once(limit) if self.annotations else 0
 
     # ------------------------------------------------------------------ фоновый планировщик
 

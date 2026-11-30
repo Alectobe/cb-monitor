@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+.env
+.claude
+.idea
+.vscode
+.pytest_cache
+data
+tests
+**/__pycache__
+**/*.pyc
+docker-compose*.yml
+README.md
+run.bat

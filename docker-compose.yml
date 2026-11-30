@@ -1,0 +1,169 @@
+# ЦБ-Монитор: раздельные сервисы.
+#
+#   docker compose up -d --build           запуск; интерфейс — http://localhost:8080
+#   docker compose --profile llm up -d     то же вместе с сервисом ИИ-аннотаций (нужен ANTHROPIC_API_KEY)
+#   docker compose logs -f collector       журнал сбора
+#   docker compose down                    остановка (данные остаются в томах; -v удалит и их)
+#
+# Параметры берутся из файла .env рядом с этим файлом (см. .env.example, раздел «Docker»).
+#
+#   web ──► api ──► db ◄── collector ──► сайты регуляторов
+#                    ▲          ▲
+#                    └──────────┴── annotator ──► Claude API      (профиль llm)
+#
+# Сети: edge — опубликованный порт шлюза; frontend — только шлюз и api; backend — api, сервисы
+# и база; обе внутренние, без выхода в интернет. egress — выход в интернет только для collector
+# и annotator. Шлюз не видит ни базу, ни сборщик; api не может обратиться к внешним сайтам.
+
+name: cbmonitor
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: cbmonitor-app:latest
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+
+x-app-env: &app-env
+  CBM_DATABASE_URL: postgresql+psycopg://cbm:${POSTGRES_PASSWORD:-cbm}@db:5432/cbmonitor
+  CBM_SERVICE_TOKEN_FILE: /run/cbmonitor/service-token
+  CBM_DEMO_MODE: ${CBM_DEMO_MODE:-1}
+  CBM_PREFERRED_LANGUAGES: ${CBM_PREFERRED_LANGUAGES:-ru,en}
+  TZ: UTC
+
+x-healthcheck: &python-health
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 30s
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cbmonitor
+      POSTGRES_USER: cbm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cbm}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cbm -d cbmonitor"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt: [no-new-privileges:true]
+
+  # Разовая подготовка: схема БД, реестр источников, демо-учётные записи, служебный токен.
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["python", "-m", "cbmonitor", "init"]
+    environment:
+      <<: *app-env
+    volumes:
+      - internal:/run/cbmonitor
+    networks: [backend]
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    <<: *app
+    command: ["python", "-m", "cbmonitor", "api"]
+    environment:
+      <<: *app-env
+      CBM_COLLECTOR_URL: http://collector:8001
+      CBM_ANNOTATOR_URL: http://annotator:8002
+      CBM_SESSION_HOURS: ${CBM_SESSION_HOURS:-12}
+      # X-Forwarded-* принимаются от любого адреса: до api по внутренней сети доходит только шлюз
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - snapshots:/data/snapshots:ro
+      - internal:/run/cbmonitor:ro
+    networks: [frontend, backend]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+
+  collector:
+    <<: *app
+    command: ["python", "-m", "cbmonitor", "collector"]
+    environment:
+      <<: *app-env
+      CBM_SCHEDULER: ${CBM_SCHEDULER:-1}
+      CBM_DEFAULT_POLL_MINUTES: ${CBM_DEFAULT_POLL_MINUTES:-30}
+      CBM_MAX_ITEM_AGE_DAYS: ${CBM_MAX_ITEM_AGE_DAYS:-60}
+      CBM_PAGE_CAPTURE: ${CBM_PAGE_CAPTURE:-1}
+      CBM_FETCH_WORKERS: ${CBM_FETCH_WORKERS:-6}
+      CBM_USER_AGENT: ${CBM_USER_AGENT:-CBMonitor/0.1 (central bank publications monitor)}
+    volumes:
+      - snapshots:/data/snapshots
+      - internal:/run/cbmonitor:ro
+    networks: [backend, egress]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+
+  annotator:
+    <<: *app
+    profiles: [llm]
+    command: ["python", "-m", "cbmonitor", "annotator"]
+    environment:
+      <<: *app-env
+      CBM_LLM_PROVIDER: anthropic
+      CBM_LLM_MODEL: ${CBM_LLM_MODEL:-claude-opus-5-5}
+      CBM_LLM_MIN_PRIORITY: ${CBM_LLM_MIN_PRIORITY:-medium}
+      CBM_LLM_PER_RUN: ${CBM_LLM_PER_RUN:-25}
+      CBM_LLM_FALLBACKS: ${CBM_LLM_FALLBACKS:-1}
+      CBM_SCHEDULER_TICK_SECONDS: ${CBM_LLM_TICK_SECONDS:-120}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - internal:/run/cbmonitor:ro
+    networks: [backend, egress]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      <<: *python-health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web/Dockerfile
+    image: cbmonitor-web:latest
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "${CBM_WEB_BIND:-127.0.0.1}:${CBM_WEB_PORT:-8080}:8080"
+    networks: [edge, frontend]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:      # база PostgreSQL
+  snapshots:   # снимки ответов источников и копии страниц (доказательства); api читает их только на чтение
+  internal:    # служебный токен для запросов между сервисами (создаёт migrate)
+
+networks:
+  edge: {}
+  frontend:
+    internal: true
+  backend:
+    internal: true
+  egress: {}

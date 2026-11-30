@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from . import auth
 from . import db as database
 from .bootstrap import bootstrap
-from .config import APP_NAME, get_settings
+from .config import APP_NAME, ensure_secret, get_settings
 
 
 def _setup_console() -> None:
@@ -27,11 +27,15 @@ def _setup_console() -> None:
 def cmd_init(args: argparse.Namespace) -> int:
     settings = get_settings()
     stats = bootstrap(settings)
-    print(f"База данных: {settings.db_path if not settings.database_url else settings.database_url}")
+    print(f"База данных: {database.describe(settings)}")
     print(f"Реестр {stats['registry_version']}: институтов новых {stats['institutions_new']}, "
           f"источников новых {stats['sources_new']}, обновлено {stats['sources_updated']}")
     if settings.demo_mode:
         print(f"Демо-режим включён, создано демо-учётных записей: {stats.get('demo_users_created', 0)}")
+    if settings.service_token_file and not settings.service_token:
+        # общий токен для запросов между сервисами: создаётся один раз и хранится в общем томе
+        if ensure_secret(settings.service_token_file):
+            print("Создан служебный токен для связи между сервисами")
     return 0
 
 
@@ -47,6 +51,53 @@ def cmd_serve(args: argparse.Namespace) -> int:
     print(f"{APP_NAME}: http://{host}:{port}")
     uvicorn.run(app, host=host, port=port, log_level="warning")
     return 0
+
+
+def _run_service(app, name: str, args: argparse.Namespace, default_port: int) -> int:  # noqa: ANN001
+    import uvicorn
+
+    settings = get_settings()
+    host = args.host or settings.host
+    port = args.port or default_port
+    print(f"{APP_NAME} · {name}: {host}:{port} · база {database.describe(settings)}")
+    # заголовки X-Forwarded-* принимаются только от адресов из FORWARDED_ALLOW_IPS (по умолчанию 127.0.0.1)
+    uvicorn.run(app, host=host, port=port, log_level="info", access_log=False, proxy_headers=True)
+    return 0
+
+
+def _require_token(settings, service: str) -> None:  # noqa: ANN001
+    if not settings.service_token:
+        print(f"{service}: не задан служебный токен (CBM_SERVICE_TOKEN или CBM_SERVICE_TOKEN_FILE). "
+              "Его создаёт команда init.", file=sys.stderr)
+        raise SystemExit(2)
+
+
+def cmd_api(args: argparse.Namespace) -> int:
+    from .api import create_app
+
+    settings = get_settings()
+    if not settings.collector_url:
+        print("api: не задан адрес сборщика CBM_COLLECTOR_URL. Для запуска одним процессом — команда serve.",
+              file=sys.stderr)
+        return 2
+    _require_token(settings, "api")
+    return _run_service(create_app(settings, mode="api"), "api", args, 8000)
+
+
+def cmd_collector(args: argparse.Namespace) -> int:
+    from .services import create_collector_app
+
+    settings = get_settings()
+    _require_token(settings, "collector")
+    return _run_service(create_collector_app(settings, scheduler=not args.no_scheduler), "collector", args, 8001)
+
+
+def cmd_annotator(args: argparse.Namespace) -> int:
+    from .services import create_annotator_app
+
+    settings = get_settings()
+    _require_token(settings, "annotator")
+    return _run_service(create_annotator_app(settings), "annotator", args, 8002)
 
 
 def cmd_collect(args: argparse.Namespace) -> int:
@@ -182,7 +233,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m cbmonitor", description=f"{APP_NAME} — мониторинг публикаций центральных банков")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("serve", help="запустить веб-интерфейс и фоновый сбор")
+    p = sub.add_parser("api", help="сервис API (раздельный запуск; сбор — в сервисе collector)")
+    p.add_argument("--host")
+    p.add_argument("--port", type=int, help="по умолчанию 8000")
+    p.set_defaults(func=cmd_api)
+
+    p = sub.add_parser("collector", help="сервис сбора: планировщик и внутренний API")
+    p.add_argument("--host")
+    p.add_argument("--port", type=int, help="по умолчанию 8001")
+    p.add_argument("--no-scheduler", action="store_true", help="не запускать фоновый сбор")
+    p.set_defaults(func=cmd_collector)
+
+    p = sub.add_parser("annotator", help="сервис ИИ-аннотаций (необязательно)")
+    p.add_argument("--host")
+    p.add_argument("--port", type=int, help="по умолчанию 8002")
+    p.set_defaults(func=cmd_annotator)
+
+    p = sub.add_parser("serve", help="всё одним процессом: веб-интерфейс, API и фоновый сбор (без Docker)")
     p.add_argument("--host")
     p.add_argument("--port", type=int)
     p.add_argument("--no-scheduler", action="store_true", help="не запускать фоновый сбор")

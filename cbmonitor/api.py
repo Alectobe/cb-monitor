@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import mimetypes
 import re
-import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -41,6 +40,7 @@ from .evidence import SnapshotStore
 from .models import AuditLog, Collection, CollectionEvent, Event, Fetch, Institution, Item, Snapshot, User
 from .pagetext import detect_charset
 from .service import ServiceError
+from .services import LocalCollector, RemoteAnnotator, RemoteCollector, ServiceUnavailable
 from .timeutil import iso_utc, utcnow
 from .views import EventFilter
 
@@ -250,8 +250,17 @@ def _fragment_matches(snapshot: bytes, content_type: str | None, piece: bytes, e
 
 
 def create_app(settings: Settings | None = None, *, scheduler: bool = True,
-               transport: httpx.BaseTransport | None = None) -> FastAPI:
+               transport: httpx.BaseTransport | None = None, mode: str = "all",
+               collector_client: httpx.Client | None = None, annotator_client: httpx.Client | None = None) -> FastAPI:
+    """Приложение API.
+
+    ``mode="all"`` — один процесс: при старте готовит базу и реестр, сборщик работает внутри.
+    ``mode="api"`` — отдельный сервис: база уже подготовлена сервисом migrate, сбор и аннотации
+    выполняют сервисы collector и annotator, к ним API обращается по HTTP (см. services.py).
+    """
     settings = settings or get_settings()
+    if mode not in ("all", "api"):
+        raise ValueError(f"Неизвестный режим API: {mode}")
     # в реестре Windows .js бывает сопоставлен с text/plain — модульные скрипты тогда не загрузятся
     mimetypes.add_type("text/javascript", ".js")
     mimetypes.add_type("text/css", ".css")
@@ -259,16 +268,26 @@ def create_app(settings: Settings | None = None, *, scheduler: bool = True,
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):  # noqa: ANN202
-        bootstrap(settings)
-        collector = Collector(settings, transport)
-        app.state.collector = collector
         app.state.store = SnapshotStore(settings.snapshots_dir)
-        if scheduler and settings.scheduler_enabled:
-            collector.start()
+        if mode == "all":
+            bootstrap(settings)
+            collector = Collector(settings, transport)
+            app.state.collector = collector
+            app.state.collector_port = LocalCollector(collector, bool(scheduler and settings.scheduler_enabled))
+            app.state.annotator_port = None
+            if scheduler and settings.scheduler_enabled:
+                collector.start()
+        else:
+            database.configure(settings)
+            app.state.collector_port = RemoteCollector(settings.collector_url, settings.service_token, collector_client)
+            app.state.annotator_port = (RemoteAnnotator(settings.annotator_url, settings.service_token, annotator_client)
+                                        if settings.annotator_url or annotator_client else None)
         try:
             yield
         finally:
-            collector.stop()
+            app.state.collector_port.close()
+            if app.state.annotator_port is not None:
+                app.state.annotator_port.close()
             database.dispose()
 
     # схема API и её интерактивная документация без входа не публикуются
@@ -302,6 +321,16 @@ def create_app(settings: Settings | None = None, *, scheduler: bool = True,
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError):  # noqa: ANN202
         return JSONResponse({"detail": exc.message}, status_code=exc.status)
+
+    @app.exception_handler(ServiceUnavailable)
+    async def service_unavailable(request: Request, exc: ServiceUnavailable):  # noqa: ANN202
+        return JSONResponse({"detail": exc.message}, status_code=503)
+
+    @app.get("/api/health", include_in_schema=False)
+    def health() -> JSONResponse:
+        """Проверка готовности для оркестратора: без входа, без данных — только доступность базы."""
+        ok = database.ping()
+        return JSONResponse({"service": "api", "ok": ok}, status_code=200 if ok else 503)
 
     # ------------------------------------------------------------------ вход
 
@@ -402,10 +431,16 @@ def create_app(settings: Settings | None = None, *, scheduler: bool = True,
     def stats(user: User = Depends(require("feed:read"))) -> dict[str, Any]:
         with database.read_session() as db:
             out = views.stats(db)
-        out["collector"] = dict(app.state.collector.status)
-        out["scheduler"] = bool(scheduler and settings.scheduler_enabled)
-        out["llm"] = {"enabled": settings.llm_provider == "anthropic", "model": settings.llm_model,
-                      "disabled_reason": app.state.collector.llm_disabled}
+        status = app.state.collector_port.status()
+        out["scheduler"] = bool(status.pop("scheduler", False))
+        out["collector"] = status
+        annotator = app.state.annotator_port
+        if annotator is not None:
+            out["llm"] = annotator.llm_state()
+        elif mode == "all":
+            out["llm"] = app.state.collector_port.llm_state()
+        else:
+            out["llm"] = {"enabled": False, "model": None, "disabled_reason": None}
         return out
 
     # ------------------------------------------------------------------ лента и карточка
@@ -578,8 +613,10 @@ def create_app(settings: Settings | None = None, *, scheduler: bool = True,
     def source_preview(source_id: int,
                        user: User = Depends(require_any("sources:manage", "sources:approve"))) -> dict[str, Any]:
         """Пробный разбор источника без записи в базу: проверить адрес и правила до утверждения."""
+        with database.read_session() as db:
+            service.get_source(db, source_id)  # 404 до обращения к сборщику
         try:
-            return app.state.collector.preview(source_id)
+            return app.state.collector_port.preview(source_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="Источник не найден") from exc
 
@@ -593,21 +630,18 @@ def create_app(settings: Settings | None = None, *, scheduler: bool = True,
 
     @app.post("/api/collect")
     def collect_now(body: CollectIn, user: User = Depends(require("collect:run"))) -> dict[str, Any]:
-        collector: Collector = app.state.collector
-        if collector.status["running"]:
+        if not app.state.collector_port.start_run(body.source_ids or None):
             raise HTTPException(status_code=409, detail="Сбор уже выполняется")
         with database.write_session() as db:
             audit.append(db, actor=service.actor_label(user), role=user.role, action="collect.manual",
                          entity_type="system", payload={"source_ids": body.source_ids or "все утверждённые"})
-        threading.Thread(
-            target=collector.run_once, name="cbmonitor-manual-collect", daemon=True,
-            kwargs={"source_ids": body.source_ids or None, "force": True, "trigger": "manual"},
-        ).start()
         return {"started": True}
 
     @app.get("/api/collect/status")
     def collect_status(user: User = Depends(require("feed:read"))) -> dict[str, Any]:
-        return dict(app.state.collector.status)
+        status = app.state.collector_port.status()
+        status.pop("scheduler", None)
+        return status
 
     # ------------------------------------------------------------------ подборки
 
@@ -661,7 +695,7 @@ def create_app(settings: Settings | None = None, *, scheduler: bool = True,
         if action:
             conds.append(AuditLog.action.startswith(action, autoescape=True))
         if actor:
-            conds.append(AuditLog.actor.contains(actor, autoescape=True))
+            conds.append(AuditLog.actor.icontains(actor, autoescape=True))
         if entity_type:
             conds.append(AuditLog.entity_type == entity_type)
         if entity_id is not None:

@@ -134,6 +134,10 @@ class Annotator:
                 return {**base, "status": "failed", "error": f"Ошибка API {exc.status_code}"}
             if isinstance(exc, sdk.APIConnectionError):
                 raise AnnotatorBusy("Нет связи с Claude API") from exc
+            if isinstance(exc, TypeError) and "authentication method" in str(exc):
+                # SDK не нашёл ни ключа, ни токена, ни профиля — повторять запросы бессмысленно
+                raise AnnotatorUnavailable(
+                    "Не заданы учётные данные Claude API (ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN или профиль)") from exc
             raise
 
         base["model"] = getattr(response, "model", self.model)

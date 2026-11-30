@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from pathlib import Path
@@ -24,6 +25,27 @@ BOJ_EN = "https://www.boj.or.jp/en/rss/whatsnew.xml"
 BOJ_JA = "https://www.boj.or.jp/rss/whatsnew.xml"
 BIS_SPEECHES = "https://www.bis.org/doclist/cbspeeches.rss"
 ALL_FEEDS = (FRB_ALL, FRB_MONETARY, FRB_SPEECHES, BOJ_EN, BOJ_JA, BIS_SPEECHES)
+
+# По умолчанию тесты идут на SQLite во временном каталоге. Тот же набор на PostgreSQL:
+#   CBM_TEST_DATABASE_URL=postgresql+psycopg://postgres:test@127.0.0.1:55432/cbm_test pytest
+# База очищается перед каждым тестом — указывайте только отдельную тестовую базу.
+TEST_DATABASE_URL = os.environ.get("CBM_TEST_DATABASE_URL", "").strip()
+
+
+def _reset_test_database(url: str) -> None:
+    """Очищает тестовую базу PostgreSQL. Таблицы не пересоздаются, а очищаются: DDL в контейнере медленный."""
+    from sqlalchemy import create_engine, inspect, text
+
+    from cbmonitor.models import Base
+
+    database.dispose()
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        existing = set(inspect(conn).get_table_names())
+        tables = [t.name for t in Base.metadata.sorted_tables if t.name in existing]
+        if tables:
+            conn.execute(text(f"TRUNCATE {', '.join(chr(34) + t + chr(34) for t in tables)} RESTART IDENTITY CASCADE"))
+    engine.dispose()
 
 
 def hours_ago(hours: float) -> datetime:
@@ -57,10 +79,15 @@ def rss(items: list[dict], title: str = "Test feed", language: str | None = "en"
 @pytest.fixture()
 def settings(tmp_path):
     base = get_settings()
+    if TEST_DATABASE_URL:
+        _reset_test_database(TEST_DATABASE_URL)
     return dataclasses.replace(
         base,
         data_dir=tmp_path / "data",
-        database_url="",
+        database_url=TEST_DATABASE_URL,
+        service_token="test-service-token",
+        collector_url="",
+        annotator_url="",
         registry_path=FIXTURES / "registry.yaml",
         taxonomy_path=BASE_DIR / "config" / "taxonomy.yaml",
         demo_mode=True,

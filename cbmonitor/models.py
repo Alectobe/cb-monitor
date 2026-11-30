@@ -184,7 +184,7 @@ class Event(Base):
     published_precision: Mapped[str] = mapped_column(String(8), default="none")  # datetime | date | none
     published_local: Mapped[Optional[str]] = mapped_column(String(40), default=None)
     # основание даты у материала, от которого она взята (например, inferred_year — год не указан источником)
-    published_basis: Mapped[Optional[str]] = mapped_column(String(32), default=None)
+    published_basis: Mapped[Optional[str]] = mapped_column(String(64), default=None)
     event_time: Mapped[datetime] = mapped_column(UTCDateTime, index=True)  # ключ хронологии
     first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
     last_item_at: Mapped[datetime] = mapped_column(UTCDateTime)
@@ -257,7 +257,7 @@ class Item(Base):
 
     published_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, default=None, index=True)
     published_raw: Mapped[Optional[str]] = mapped_column(String(255), default=None)
-    published_basis: Mapped[str] = mapped_column(String(32), default="missing")
+    published_basis: Mapped[str] = mapped_column(String(64), default="missing")
     published_precision: Mapped[str] = mapped_column(String(8), default="none")
     published_local: Mapped[Optional[str]] = mapped_column(String(40), default=None)
     first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, index=True)

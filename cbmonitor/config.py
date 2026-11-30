@@ -86,6 +86,11 @@ class Settings:
     llm_per_run: int
     llm_min_priority: str
     llm_fallbacks: bool
+    # раздельные сервисы (Docker): адреса внутренних API и общий служебный токен
+    collector_url: str = ""
+    annotator_url: str = ""
+    service_token: str = ""
+    service_token_file: str = ""
 
     @property
     def db_path(self) -> Path:
@@ -131,4 +136,34 @@ def get_settings() -> Settings:
         llm_min_priority=min_priority if (min_priority := _env("CBM_LLM_MIN_PRIORITY", "medium").lower())
         in ("high", "medium", "low") else "medium",
         llm_fallbacks=_env_bool("CBM_LLM_FALLBACKS", True),
+        collector_url=_env("CBM_COLLECTOR_URL").rstrip("/"),
+        annotator_url=_env("CBM_ANNOTATOR_URL").rstrip("/"),
+        service_token=_env("CBM_SERVICE_TOKEN") or read_secret(_env("CBM_SERVICE_TOKEN_FILE")),
+        service_token_file=_env("CBM_SERVICE_TOKEN_FILE"),
     )
+
+
+def read_secret(path: str) -> str:
+    """Секрет из файла (как у Docker secrets): пустая строка, если файла нет."""
+    if not path:
+        return ""
+    try:
+        return Path(path).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def ensure_secret(path: str) -> bool:
+    """Создаёт файл со случайным секретом, если его ещё нет. True — если создан сейчас."""
+    import secrets
+
+    target = Path(path)
+    if read_secret(path):
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(secrets.token_urlsafe(32), encoding="utf-8")
+    try:
+        target.chmod(0o600)
+    except OSError:
+        pass
+    return True
